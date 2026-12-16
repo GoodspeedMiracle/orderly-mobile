@@ -25,6 +25,9 @@ import {
   VendorCustomer, GetVendorCustomersResponse,
   StaffMember, StaffListResult, InviteStaffPayload, UpdateStaffPermissionsPayload,
   OrderActivity,
+  ProductDiscountOverview,
+  ProductDiscountRow,
+  CategoryDiscountSummary,
 } from "./vendor.types";
 
 
@@ -448,6 +451,118 @@ export const applyGlobalDiscount = async (
     throw new Error(response.data.message || "Failed to update discount");
   }
   return response.data;
+};
+
+// ── Product-level discounts ──────────────────────────────────────
+//
+// A product's own `percentDiscount` replaces the store-wide value for
+// that product; the two never stack. The Discounts screen reads the
+// overview and writes through the bulk endpoint (one product is a
+// bulk of one). Server rule: `DiscountResolver` in the API.
+
+export const getProductDiscounts = async (): Promise<ProductDiscountOverview> => {
+  const response = await apiClient.get<{
+    code: string;
+    message?: string;
+    data: {
+      storeWidePercent?: number | string | null;
+      totalProducts?: number;
+      products?: ProductDiscountRow[];
+      categories?: CategoryDiscountSummary[];
+    };
+  }>("/catalog/product-discounts", { validateStatus: () => true });
+  if (response.data?.code !== "200") {
+    throw new Error(response.data?.message || "Couldn't load discounts");
+  }
+  const raw = response.data.data ?? {};
+  const pct = Number(raw.storeWidePercent ?? 0);
+  return {
+    storeWidePercent: Number.isFinite(pct) && pct > 0 ? pct : null,
+    totalProducts: raw.totalProducts ?? 0,
+    products: (raw.products ?? []).map((p) => ({
+      ...p,
+      price: Number(p.price ?? 0),
+      percentDiscount: Number(p.percentDiscount ?? 0),
+    })),
+    categories: (raw.categories ?? []).map((c) => ({
+      id: Number(c.id),
+      name: c.name,
+      productCount: Number(c.productCount ?? 0),
+      discountedCount: Number(c.discountedCount ?? 0),
+    })),
+  };
+};
+
+/**
+ * One percentage on every product in a category (0 removes their own
+ * discount). The server checks the category belongs to this store.
+ */
+export const applyCategoryDiscount = async (payload: {
+  categoryId: number;
+  discountValue: number;
+}): Promise<{ updated: number; message: string }> => {
+  const response = await apiClient.post<{
+    code: string;
+    message?: string;
+    data?: { updated?: number };
+  }>(
+    "/catalog/apply-discount-by-category",
+    { categoryId: payload.categoryId, discountValue: payload.discountValue },
+    { validateStatus: () => true }
+  );
+  if (response.data?.code !== "200") {
+    throw new Error(response.data?.message || "Couldn't update the discount");
+  }
+  return {
+    updated: response.data.data?.updated ?? 0,
+    message: response.data.message || "Applied",
+  };
+};
+
+/**
+ * Apply one percentage to many products (0 removes their own discount
+ * so they fall back to the store-wide one). Resolves with how many
+ * rows the server actually touched.
+ */
+export const applyProductDiscountBulk = async (payload: {
+  catalogItemIds: string[];
+  discountValue: number;
+}): Promise<{ updated: number; message: string }> => {
+  const response = await apiClient.post<{
+    code: string;
+    message?: string;
+    data?: { updated?: number };
+  }>(
+    "/catalog/apply-discount-bulk",
+    {
+      catalogItemIds: Array.from(new Set(payload.catalogItemIds)),
+      discountValue: payload.discountValue,
+    },
+    { validateStatus: () => true }
+  );
+  if (response.data?.code !== "200") {
+    throw new Error(response.data?.message || "Couldn't update the discount");
+  }
+  return {
+    updated: response.data.data?.updated ?? payload.catalogItemIds.length,
+    message: response.data.message || "Saved",
+  };
+};
+
+/** Remove every product-level discount. Store-wide is untouched. */
+export const clearProductDiscounts = async (): Promise<{ updated: number; message: string }> => {
+  const response = await apiClient.delete<{
+    code: string;
+    message?: string;
+    data?: { updated?: number };
+  }>("/catalog/product-discounts", { validateStatus: () => true });
+  if (response.data?.code !== "200") {
+    throw new Error(response.data?.message || "Couldn't remove the discounts");
+  }
+  return {
+    updated: response.data.data?.updated ?? 0,
+    message: response.data.message || "Removed",
+  };
 };
 
 /**

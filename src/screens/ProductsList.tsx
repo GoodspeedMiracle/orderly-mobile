@@ -30,7 +30,6 @@ import { Pagination } from "../components/Pagination";
 import { ListSearchBar } from "../components/ListSearchBar";
 import { BottomSheet, BottomSheetFooter } from "../components/BottomSheet";
 import {
-  applyGlobalDiscount,
   setTransactionChargeBearer,
   setCostPriceEnabled,
   getCatalogCategories,
@@ -116,10 +115,12 @@ function ProductCard({
 
   // Resolve what the vendor (and the customer) actually sees on the card —
   // discount applied first, then platform fee added on top when feeBearer
-  // is set to "included".
+  // is set to "included". A product's own discount replaces the
+  // store-wide one (same rule as the API's DiscountResolver).
+  const ownDiscount = Number(product.percentDiscount ?? 0);
   const pricing = getDisplayPrice({
     price: product.price,
-    discountPercent,
+    discountPercent: ownDiscount > 0 ? ownDiscount : discountPercent,
     feeBearer,
   });
 
@@ -262,8 +263,6 @@ export default function ProductsList() {
   const [selectedFeeOption, setSelectedFeeOption] = useState<
     "vendor" | "customer" | "included"
   >("customer");
-  const [applyDiscountModalOpen, setApplyDiscountModalOpen] = useState(false);
-  const [discountValue, setDiscountValue] = useState("");
 
   // Vendor-defined catalog categories: list, selected filter, and the
   // management sheet open state. Fetched once on mount and refetched
@@ -530,55 +529,8 @@ export default function ProductsList() {
     }
   }, [savingFee, selectedFeeOption, fetchVendorData, toast]);
 
-  // Discount actions — applying, clearing. Saves via the dedicated endpoint
-  // and refetches storeData so cards re-render with new prices instantly.
-  const [savingDiscount, setSavingDiscount] = useState(false);
-  const handleApplyDiscount = useCallback(async () => {
-    const parsed = Number(discountValue);
-    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 90) return;
-    if (savingDiscount) return;
-    try {
-      setSavingDiscount(true);
-      await applyGlobalDiscount(parsed);
-      await fetchVendorData();
-      toast.show(`Discount of ${parsed}% applied`, { type: "success" });
-      setApplyDiscountModalOpen(false);
-    } catch (err: any) {
-      toast.show(err?.message || "Couldn't apply discount", {
-        type: "danger",
-      });
-    } finally {
-      setSavingDiscount(false);
-    }
-  }, [discountValue, savingDiscount, fetchVendorData, toast]);
-
-  const handleClearDiscount = useCallback(async () => {
-    if (savingDiscount) return;
-    try {
-      setSavingDiscount(true);
-      await applyGlobalDiscount(0);
-      await fetchVendorData();
-      setDiscountValue("");
-      toast.show("Discount removed", { type: "success" });
-      setApplyDiscountModalOpen(false);
-    } catch (err: any) {
-      toast.show(err?.message || "Couldn't remove discount", {
-        type: "danger",
-      });
-    } finally {
-      setSavingDiscount(false);
-    }
-  }, [savingDiscount, fetchVendorData, toast]);
-
   // Pre-fill the drawer state from the current store record whenever a
   // drawer opens, so the vendor sees what's currently set.
-  useEffect(() => {
-    if (applyDiscountModalOpen) {
-      setDiscountValue(
-        currentDiscountPercent > 0 ? String(currentDiscountPercent) : ""
-      );
-    }
-  }, [applyDiscountModalOpen, currentDiscountPercent]);
   useEffect(() => {
     if (configureFeeModalOpen) {
       setCostPriceOn(!!storeData?.costPriceEnabled);
@@ -704,10 +656,24 @@ export default function ProductsList() {
             />
           </View>
           <Pressable
-            className="w-12 h-12 bg-white border border-gray-200 rounded-2xl items-center justify-center"
-            onPress={() => setApplyDiscountModalOpen(true)}
+            className={`w-12 h-12 rounded-2xl items-center justify-center border ${
+              currentDiscountPercent > 0
+                ? "bg-emerald-50 border-emerald-200"
+                : "bg-white border-gray-200"
+            }`}
+            onPress={() => {
+              if (Platform.OS === "ios") {
+                Haptics.selectionAsync().catch(() => {});
+              }
+              navigation.navigate("ProductDiscounts");
+            }}
+            accessibilityLabel="Discounts"
           >
-            <MaterialIcons name="local-offer" size={20} color="#374151" />
+            <MaterialIcons
+              name="local-offer"
+              size={20}
+              color={currentDiscountPercent > 0 ? "#047857" : "#374151"}
+            />
           </Pressable>
         </View>
       </View>
@@ -1391,207 +1357,6 @@ export default function ProductsList() {
         canEdit={canEdit}
         canDelete={canDelete}
       />
-      {/* Apply Discount */}
-      <BottomSheet
-        visible={applyDiscountModalOpen}
-        onClose={() => setApplyDiscountModalOpen(false)}
-        title="Apply Discount"
-        subtitle="Reduce prices across every product in your catalog"
-        height="80%"
-      >
-        {(() => {
-          const parsed = Number(discountValue);
-          const discountNum =
-            Number.isFinite(parsed) && parsed > 0 && parsed <= 90 ? parsed : 0;
-          const isValid =
-            Number.isFinite(parsed) && parsed >= 1 && parsed <= 90;
-          const sampleOriginal = 10000;
-          const sampleDiscounted = Math.round(
-            sampleOriginal * (1 - discountNum / 100)
-          );
-          const sampleSaved = sampleOriginal - sampleDiscounted;
-
-          return (
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }}
-            >
-              {/* Big numeric input — calculator feel */}
-              <View
-                className="mt-4 mb-5 rounded-3xl border border-gray-100 bg-white px-5 py-6 items-center"
-                style={{
-                  shadowColor: "#0f172a",
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.05,
-                  shadowRadius: 12,
-                  elevation: 2,
-                }}
-              >
-                <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-3">
-                  Discount Amount
-                </Text>
-                <View className="flex-row items-baseline">
-                  <TextInput
-                    value={discountValue}
-                    onChangeText={(v) => setDiscountValue(v.replace(/[^0-9.]/g, ""))}
-                    placeholder="0"
-                    keyboardType="numeric"
-                    className="text-[64px] font-extrabold text-gray-900 tracking-tight"
-                    style={{
-                      minWidth: 100,
-                      textAlign: "center",
-                      paddingVertical: 0,
-                      lineHeight: 72,
-                    }}
-                    placeholderTextColor="#cbd5e1"
-                    autoFocus
-                    maxLength={4}
-                  />
-                  <Text className="text-[36px] font-extrabold text-gray-300 tracking-tight ml-1">
-                    %
-                  </Text>
-                </View>
-                {discountValue.length > 0 && !isValid && (
-                  <View className="flex-row items-center gap-1.5 mt-2">
-                    <Ionicons name="alert-circle" size={14} color="#dc2626" />
-                    <Text className="text-[11.5px] font-semibold text-rose-600">
-                      Enter a value between 1 and 90
-                    </Text>
-                  </View>
-                )}
-              </View>
-
-              {/* Quick presets */}
-              <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2">
-                Quick picks
-              </Text>
-              <View className="flex-row flex-wrap gap-2 mb-5">
-                {[5, 10, 15, 20, 25, 50].map((preset) => {
-                  const active = discountValue === String(preset);
-                  return (
-                    <Pressable
-                      key={preset}
-                      onPress={() => {
-                        if (Platform.OS === "ios") {
-                          Haptics.selectionAsync().catch(() => {});
-                        }
-                        setDiscountValue(String(preset));
-                      }}
-                      className={`px-4 h-10 rounded-full border ${
-                        active
-                          ? "bg-gray-900 border-gray-900"
-                          : "bg-white border-gray-200"
-                      }`}
-                      style={{ justifyContent: "center" }}
-                    >
-                      <Text
-                        className={`text-[13px] font-bold ${
-                          active ? "text-white" : "text-gray-700"
-                        }`}
-                      >
-                        {preset}%
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {/* Live preview */}
-              {discountNum > 0 ? (
-                <View className="rounded-2xl bg-emerald-50 border border-emerald-100 px-4 py-4">
-                  <Text className="text-[11px] font-bold text-emerald-700 uppercase tracking-[1.2px] mb-2">
-                    Preview
-                  </Text>
-                  <Text className="text-[13px] text-emerald-900 leading-[20px]">
-                    A product priced at{" "}
-                    <Text className="font-extrabold">
-                      ₦{sampleOriginal.toLocaleString()}
-                    </Text>{" "}
-                    will sell for{" "}
-                    <Text className="font-extrabold">
-                      ₦{sampleDiscounted.toLocaleString()}
-                    </Text>
-                    .
-                  </Text>
-                  <View className="flex-row items-center gap-2 mt-2">
-                    <View className="bg-emerald-600 px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-extrabold text-white tracking-wider">
-                        −{discountNum}%
-                      </Text>
-                    </View>
-                    <Text className="text-[12px] text-emerald-800 font-semibold">
-                      Customer saves ₦{sampleSaved.toLocaleString()}
-                    </Text>
-                  </View>
-                </View>
-              ) : (
-                <View className="rounded-2xl bg-gray-50 border border-gray-100 px-4 py-4 flex-row items-start gap-3">
-                  <Ionicons
-                    name="bulb-outline"
-                    size={18}
-                    color="#6b7280"
-                  />
-                  <Text className="text-[12px] text-gray-600 leading-[18px] flex-1">
-                    Pick a preset or type a number to see how the discount will
-                    affect your prices in real time.
-                  </Text>
-                </View>
-              )}
-
-              <View className="bg-amber-50/60 border border-amber-100 rounded-2xl px-4 py-3 flex-row items-start gap-3 mt-3">
-                <Ionicons
-                  name="warning-outline"
-                  size={16}
-                  color="#d97706"
-                />
-                <Text className="text-[12px] text-amber-800 leading-[18px] flex-1">
-                  This applies to{" "}
-                  <Text className="font-extrabold">all products</Text>. Tap{" "}
-                  <Text className="font-extrabold">Remove discount</Text> below
-                  to clear it whenever you're done.
-                </Text>
-              </View>
-
-              {/* Remove-discount action — only when there's actually one set
-                  on the server right now. Lives inside the body (not the
-                  footer) so vendors notice it before scrolling away. */}
-              {currentDiscountPercent > 0 && (
-                <Pressable
-                  onPress={handleClearDiscount}
-                  disabled={savingDiscount}
-                  className="mt-3 h-12 rounded-2xl border border-rose-100 bg-white items-center justify-center flex-row gap-2 active:bg-rose-50"
-                >
-                  <Ionicons
-                    name="trash-outline"
-                    size={15}
-                    color="#dc2626"
-                  />
-                  <Text className="text-rose-600 text-[14px] font-extrabold">
-                    Remove current {currentDiscountPercent}% discount
-                  </Text>
-                </Pressable>
-              )}
-            </ScrollView>
-          );
-        })()}
-
-        <BottomSheetFooter
-          onCancel={() => setApplyDiscountModalOpen(false)}
-          onSave={handleApplyDiscount}
-          saveLabel={
-            currentDiscountPercent > 0 ? "Update discount" : "Apply discount"
-          }
-          loading={savingDiscount}
-          saveDisabled={
-            !discountValue ||
-            !Number.isFinite(Number(discountValue)) ||
-            Number(discountValue) < 1 ||
-            Number(discountValue) > 90
-          }
-        />
-      </BottomSheet>
-
       {/* Category filter picker — searchable, scales to any list size */}
       <CategoryPickerSheet
         visible={categoryPickerOpen}

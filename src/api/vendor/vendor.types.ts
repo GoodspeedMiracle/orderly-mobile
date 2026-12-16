@@ -195,6 +195,37 @@ export interface Product {
   createdAt: string;
 }
 
+/** One product carrying its own discount. Mirrors the API's
+ *  `ProductDiscountRowDto`. */
+export interface ProductDiscountRow {
+  id: string;
+  title: string;
+  image: string | null;
+  price: number;
+  percentDiscount: number;
+  stock: number | null;
+  catalogCategoryId?: number | null;
+  catalogCategoryName?: string | null;
+}
+
+/** One of the vendor's categories with how many products it holds and
+ *  how many already carry their own discount. Mirrors the API's
+ *  `CategoryDiscountSummaryDto`. */
+export interface CategoryDiscountSummary {
+  id: number;
+  name: string;
+  productCount: number;
+  discountedCount: number;
+}
+
+/** Mirrors the API's `ProductDiscountOverviewDto`. */
+export interface ProductDiscountOverview {
+  storeWidePercent: number | null;
+  totalProducts: number;
+  products: ProductDiscountRow[];
+  categories: CategoryDiscountSummary[];
+}
+
 export interface GetProductsResponse {
   pageIndex: number;
   pageSize: number;

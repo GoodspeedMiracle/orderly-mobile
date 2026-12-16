@@ -96,6 +96,8 @@ export type RootStackParamList = {
   Reviews: undefined;
   /** Coupon/discount code management. Plan-gated on discounts.codes. */
   Discounts: undefined;
+  /** Store-wide and per-product percentage discounts. Not plan-gated. */
+  ProductDiscounts: undefined;
   /** The vendor's own order questions — event date, message on the
    *  cake, measurements. Deliberately NOT plan-gated at the nav level:
    *  a downgraded vendor's questions are still live on their storefront

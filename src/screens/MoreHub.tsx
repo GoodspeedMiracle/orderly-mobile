@@ -226,6 +226,18 @@ export default function MoreHub() {
                 paywallFeature: FEATURES.PRODUCT_REVIEWS,
               },
               {
+                id: "product-discounts",
+                icon: "pricetags-outline" as IoniconName,
+                tint: "#d1fae5",
+                iconColor: "#059669",
+                title: "Discounts",
+                subtitle:
+                  Number(storeData?.discountOnAllProducts) > 0
+                    ? `${Number(storeData?.discountOnAllProducts)}% off every product`
+                    : "Store-wide or on the products you pick",
+                screen: "ProductDiscounts" as keyof RootStackParamList,
+              },
+              {
                 id: "discounts",
                 icon: "pricetag-outline" as IoniconName,
                 tint: canUseDiscounts ? "#dbeafe" : "#f3f4f6",

@@ -141,6 +141,61 @@ export const resendOtp = async (email: string): Promise<void> => {
   }
 };
 
+/**
+ * Forgot-password, step 1. The API emails a 6-digit code (not a link).
+ * The legacy endpoint takes the email as a query string, not a body.
+ */
+export const initiatePasswordReset = async (email: string): Promise<void> => {
+  const response = await apiClient.post<{ code: string; message: string }>(
+    "/auth/initiate-password-reset",
+    null,
+    { params: { email }, validateStatus: () => true }
+  );
+  if (response.data?.code !== "200") {
+    throw new Error(
+      response.data?.message || "Couldn't send the reset code. Try again."
+    );
+  }
+};
+
+/**
+ * Forgot-password, step 2. Confirms the emailed code. The backend DTO
+ * calls the code field `token`.
+ */
+export const validatePasswordResetCode = async (
+  email: string,
+  code: string
+): Promise<void> => {
+  const response = await apiClient.post<{ code: string; message: string }>(
+    "/auth/validate-password-reset-request",
+    { email, token: code },
+    { validateStatus: () => true }
+  );
+  if (response.data?.code !== "200") {
+    throw new Error(
+      response.data?.message || "That code didn't work. Try again."
+    );
+  }
+};
+
+/** Forgot-password, step 3. Sets the new password once the code passed. */
+export const completePasswordReset = async (
+  email: string,
+  code: string,
+  password: string
+): Promise<void> => {
+  const response = await apiClient.post<{ code: string; message: string }>(
+    "/auth/update-new-reset-password",
+    { email, token: code, password },
+    { validateStatus: () => true }
+  );
+  if (response.data?.code !== "200") {
+    throw new Error(
+      response.data?.message || "Couldn't update the password. Try again."
+    );
+  }
+};
+
 export const getCountries = async (): Promise<Country[]> => {
   const response = await apiClient.get<{
     message: string;

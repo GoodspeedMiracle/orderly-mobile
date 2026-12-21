@@ -849,14 +849,14 @@ export default function Home() {
                 >
                   {storeData?.storeName || 'My Store'}
                 </Text>
-                <View className="flex-row items-center gap-1.5 mt-1.5">
+                <View className="flex-row items-center gap-1.5 mt-1.5 min-w-0">
                   {/* Live pill — glass treatment with emerald tint so it
                       reads as a status badge belonging to the card, not
                       a sticker pasted over the dark surface. Reassures
                       new vendors their website really is public. */}
                   {storeData?.slugUrl ? (
                     <View
-                      className="flex-row items-center gap-1 px-2 py-0.5 rounded-full border"
+                      className="flex-row items-center gap-1 px-2 py-0.5 rounded-full border flex-shrink-0"
                       style={{
                         backgroundColor: 'rgba(52, 211, 153, 0.18)',
                         borderColor: 'rgba(110, 231, 183, 0.35)',
@@ -902,16 +902,22 @@ export default function Home() {
                       borderColor: 'rgba(255, 255, 255, 0.15)',
                     }}
                   >
-                    <Ionicons name="globe-outline" size={9} color="#bfdbfe" />
+                    <Ionicons name="globe-outline" size={9} color="#bfdbfe" style={{ flexShrink: 0 }} />
+                    {/* flexShrink:1 + minWidth:0 are what let a long slug
+                        truncate inside the pill. RN Text defaults to
+                        flexShrink 0, so without this the text keeps its
+                        intrinsic width and pushes the pill off the card. */}
                     <Text
                       className="text-[10.5px] text-blue-50 font-semibold"
                       numberOfLines={1}
+                      ellipsizeMode="tail"
+                      style={{ flexShrink: 1, minWidth: 0 }}
                     >
                       {storeData?.slugUrl
                         ? `${storeData.slugUrl}.orderlystores.com`
                         : 'store'}
                     </Text>
-                    <Ionicons name="copy-outline" size={9} color="#bfdbfe" />
+                    <Ionicons name="copy-outline" size={9} color="#bfdbfe" style={{ flexShrink: 0 }} />
                   </Pressable>
                 </View>
               </View>
@@ -920,7 +926,7 @@ export default function Home() {
             {/* Glass share button — sits inside the card's visual language
                 instead of fighting it like the old white circle did. */}
             <TouchableOpacity
-              className="w-10 h-10 rounded-full items-center justify-center border"
+              className="w-10 h-10 rounded-full items-center justify-center border flex-shrink-0 ml-2"
               activeOpacity={0.7}
               onPress={handleShareStore}
               style={{
@@ -1108,16 +1114,23 @@ export default function Home() {
                 >
                   {storeData?.storeName || 'My Store'}
                 </Text>
-                <View className="flex-row items-center gap-1.5 mt-1.5">
-                  <View className="flex-row items-center gap-1 bg-green-50 px-2 py-0.5 rounded-full">
+                <View className="flex-row items-center gap-1.5 mt-1.5 min-w-0">
+                  <View className="flex-row items-center gap-1 bg-green-50 px-2 py-0.5 rounded-full flex-shrink-0">
                     <View className="w-1.5 h-1.5 rounded-full bg-green-500" />
                     <Text className="text-[9.5px] text-green-700 font-extrabold uppercase tracking-wide">
                       Live
                     </Text>
                   </View>
-                  <View className="bg-blue-50 px-2 py-0.5 rounded-full">
-                    <Text className="text-[10.5px] text-blue-700 font-bold" numberOfLines={1}>
-                      {storeData?.slugUrl + ".orderlystores.com" || 'store'}
+                  <View className="bg-blue-50 px-2 py-0.5 rounded-full flex-shrink min-w-0">
+                    <Text
+                      className="text-[10.5px] text-blue-700 font-bold"
+                      numberOfLines={1}
+                      ellipsizeMode="tail"
+                      style={{ flexShrink: 1, minWidth: 0 }}
+                    >
+                      {storeData?.slugUrl
+                        ? `${storeData.slugUrl}.orderlystores.com`
+                        : 'store'}
                     </Text>
                   </View>
                 </View>
@@ -1125,7 +1138,7 @@ export default function Home() {
             </View>
 
             <TouchableOpacity
-              className="w-10 h-10 bg-white rounded-full items-center justify-center border border-gray-200"
+              className="w-10 h-10 bg-white rounded-full items-center justify-center border border-gray-200 flex-shrink-0 ml-2"
               activeOpacity={0.7}
               onPress={handleShareStore}
               style={{

@@ -336,7 +336,9 @@ export default function Login() {
               <TouchableOpacity
                 onPress={() => {
                   haptic();
-                  navigation.navigate("ForgotPassword");
+                  navigation.navigate("ForgotPassword", {
+                    email: email.trim() || undefined,
+                  });
                 }}
                 activeOpacity={0.7}
                 className="self-end mt-3"

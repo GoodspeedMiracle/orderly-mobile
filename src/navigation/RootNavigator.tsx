@@ -14,7 +14,6 @@ import EmailSignUp from '../screens/EmailSignUp';
 import OtpVerification from '../screens/OtpVerification';
 import OtpSuccess from '../screens/OtpSuccess';
 import ForgotPassword from '../screens/ForgotPassword'
-import ResetLink from '../screens/ResetLink'
 import ResetPassword from '../screens/ResetPassword'
 import SetupStep1 from '../screens/SetupStep1';
 import SetupStep2 from '../screens/SetupStep2';
@@ -125,7 +124,6 @@ export default function RootNavigator() {
         <Stack.Screen name="OtpVerification" component={OtpVerification} />
         <Stack.Screen name="OtpSuccess" component={OtpSuccess} />
         <Stack.Screen name="ForgotPassword" component={ForgotPassword} />
-        <Stack.Screen name="ResetLink" component={ResetLink} />
         <Stack.Screen name="ResetPassword" component={ResetPassword} />
         <Stack.Screen name="SetupStep1" component={SetupStep1} />
         <Stack.Screen name="SetupStep2" component={SetupStep2} />

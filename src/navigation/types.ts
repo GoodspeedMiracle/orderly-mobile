@@ -36,9 +36,10 @@ export type RootStackParamList = {
   EmailSignUp: undefined;
   OtpVerification: { email: string; password: string };
   OtpSuccess: undefined;
-  ForgotPassword: undefined;
-  ResetLink: undefined;
-  ResetPassword: undefined;
+  /** Optional prefill when the vendor already typed their email on Login. */
+  ForgotPassword: { email?: string } | undefined;
+  /** Code entry + new password. `email` is the address the code went to. */
+  ResetPassword: { email: string };
   SetupStep1: undefined;
   SetupStep2: undefined;
   SetupStep3: undefined;

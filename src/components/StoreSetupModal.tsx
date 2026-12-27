@@ -22,8 +22,9 @@ interface Step {
   iconColor: string;
 }
 
-// New vendors default to WhatsApp checkout, so there's no "Set up
-// payments" step — the payment mode is chosen for them.
+// New vendors start on online checkout, so the payout bank comes right
+// after the first product: a card payment cannot start until there is
+// an account for the money to land in. Mirrors the web checklist.
 const STEPS: Step[] = [
   {
     id: "add-product",
@@ -35,6 +36,15 @@ const STEPS: Step[] = [
     iconColor: "#0891b2",
   },
   {
+    id: "setup-payment",
+    title: "Link your bank account",
+    description:
+      "Customers pay by card online, and the money goes straight to this account. Until it's linked, nobody can pay you.",
+    icon: "wallet-outline",
+    tint: "#ecfdf5",
+    iconColor: "#059669",
+  },
+  {
     id: "add-delivery-locations",
     title: "Add delivery locations",
     description:
@@ -42,15 +52,6 @@ const STEPS: Step[] = [
     icon: "location-outline",
     tint: "#fff1f2",
     iconColor: "#e11d48",
-  },
-  {
-    id: "setup-payment",
-    title: "Add your payout bank",
-    description:
-      "Tell us which bank account your earnings should land in.",
-    icon: "wallet-outline",
-    tint: "#ecfdf5",
-    iconColor: "#059669",
   },
 ];
 

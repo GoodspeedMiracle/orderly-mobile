@@ -35,8 +35,9 @@ export default function SubscriptionFlowScreen() {
   const [step, setStep] = useState<
     "renew" | "upgrade" | "payment" | "success"
   >("renew");
+  // Quarterly is the landing tab on every surface (web mirrors this).
   const [cycle, setCycle] = useState<"Monthly" | "Quarterly" | "Yearly">(
-    "Monthly"
+    "Quarterly"
   );
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan>({
     id: null,

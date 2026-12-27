@@ -32,6 +32,7 @@ import StoreSetupProgress from '../components/StoreSetupProgress';
 import { TrialBanner } from '../components/TrialBanner';
 import { TrialWelcomeModal, type TrialWelcomeModalHandle } from '../components/TrialWelcomeModal';
 import { SubscriptionStatusBanner } from '../components/SubscriptionStatusBanner';
+import { PlanStatusModal } from '../components/PlanStatusModal';
 import {
   useUnreadNotificationCount,
   useInvalidateNotifications,
@@ -1958,6 +1959,11 @@ export default function Home() {
           starter-plan purchase. Auto-shows once per store and can be
           re-opened by tapping the trial banner above. */}
       <TrialWelcomeModal ref={trialWelcomeRef} />
+
+      {/* "Your trial ended, you're on Free now" / "your store is paused
+          for inactivity" status modal. Owner-only: staff can't change
+          plans or publish state. Once per app launch while it applies. */}
+      {isOwnerView && <PlanStatusModal />}
 
       {/* Premium copy-confirmation pill — driven by local state so the
           first tap on the URL chip lands reliably (the toast library

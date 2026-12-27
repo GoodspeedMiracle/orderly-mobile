@@ -132,10 +132,21 @@ interface VendorOnboardProgress {
   setupPaymentMode: boolean,
 }
 
-interface StoreSubscription {
+export interface StoreSubscription {
   daysRemaining: number;
   gracePeriodInDays: number;
-  isTrial: boolean
+  isTrial: boolean;
+  /** On the free fallback plan (trial ended, nothing paid yet). */
+  isFree?: boolean;
+  planName?: string | null;
+  /** When the trial ended and the store moved to Free. Null once a paid
+   *  plan is active. Drives the plan-status modal on Home. */
+  demotedToFreeAtUtc?: string | null;
+  /** When the inactivity sweep parked the storefront in draft. */
+  unpublishedForInactivityAtUtc?: string | null;
+  monthlyOrderLimit?: number | null;
+  ordersThisMonth?: number;
+  ordersPaused?: boolean;
 }
 
 export interface Product {
@@ -253,8 +264,9 @@ export const VendorProvider = ({ children }: { children: ReactNode }) => {
         setIsServiceBased(processedData.isServiceBased);
 
         // Checklist logic. Display order matters — "Add your first product"
-        // leads because a store with nothing to sell isn't really open yet;
-        // delivery and payout details can follow once there's a product.
+        // leads because a store with nothing to sell isn't really open yet.
+        // The bank account comes next: new stores take card payments, and a
+        // payment cannot start until there is an account to land in.
         if (processedData.vendorOnboardProgressResponse) {
           setChecklistItems([
             {
@@ -266,17 +278,17 @@ export const VendorProvider = ({ children }: { children: ReactNode }) => {
               route: "/vendor/catalogs2"
             },
             {
+              id: 'setup-payment',
+              title: 'Link your bank account',
+              description: 'Customers pay by card and the money goes straight to this account — until it\'s linked, nobody can pay you',
+              completed: processedData.vendorOnboardProgressResponse.updatedPersonsalProfile
+            },
+            {
               id: 'add-delivery-locations',
               title: 'Add delivery locations',
               description: 'Tell customers where you deliver — without this, checkout stalls and orders can\'t be placed',
               completed: processedData.vendorOnboardProgressResponse.addedDeliveryLocations,
               route: "/vendor/locations"
-            },
-            {
-              id: 'setup-payment',
-              title: 'Add your payout bank',
-              description: 'Tell us which bank account your earnings should land in',
-              completed: processedData.vendorOnboardProgressResponse.updatedPersonsalProfile
             }
           ]);
         }

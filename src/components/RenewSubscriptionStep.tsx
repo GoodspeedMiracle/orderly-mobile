@@ -71,7 +71,12 @@ export default function RenewSubscriptionStep({
   // `isLoading` is false on first render: no spinner, no gap.
   // First-launch / cache-cold cases still see the loading state.
   const { data: plansData, isLoading } = usePlans();
-  const plans = plansData ?? [];
+  // The free plan is the floor trials fall onto, never something a
+  // vendor buys, so it never appears in the picker.
+  const plans = useMemo(
+    () => (plansData ?? []).filter((p) => !p.isFreeFallback && p.price > 0),
+    [plansData]
+  );
   const loading = isLoading;
   const [selectedApiPlan, setSelectedApiPlan] =
     useState<ApiSubscriptionPlan | null>(null);

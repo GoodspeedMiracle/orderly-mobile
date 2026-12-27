@@ -37,7 +37,21 @@ interface PhaseTone {
 //  - expiring (≤5 days):   amber, calendar, friendly heads-up
 //  - grace (post-expiry):  rose, alert, warning that downtime is near
 //  - expired (past grace): red, lock, urgent — service is impacted
-const TONES: Record<"expiring" | "grace" | "expired", PhaseTone> = {
+const TONES: Record<"free" | "expiring" | "grace" | "expired", PhaseTone> = {
+  free: {
+    bg: "#f8fafc",
+    border: "#e2e8f0",
+    iconBg: "#e2e8f0",
+    iconColor: "#334155",
+    icon: "gift",
+    eyebrowColor: "#475569",
+    titleColor: "#0f172a",
+    metaColor: "#475569",
+    ctaBg: "#2563eb",
+    ctaText: "#ffffff",
+    ctaLabel: "See plans",
+    eyebrow: "Free plan",
+  },
   expiring: {
     bg: "#fffbeb",
     border: "#fde68a",
@@ -119,9 +133,11 @@ export function SubscriptionStatusBanner() {
 
   // Phase derivation. The 5-day expiring window is a soft heads-up; the
   // grace and expired phases are non-negotiable — vendors must see them.
-  let phase: "expiring" | "grace" | "expired";
-  // console.log(sub, "daays")
-  if (days > 5) {
+  // The free plan never counts down, so it gets its own quiet phase.
+  let phase: "free" | "expiring" | "grace" | "expired";
+  if (sub.isFree) {
+    phase = "free";
+  } else if (days > 5) {
     return null; // healthy active sub — no banner needed
   } else if (days > 0) {
     phase = "expiring";
@@ -140,7 +156,12 @@ export function SubscriptionStatusBanner() {
   // via Paystack in-app.
   let title: string;
   let meta: string;
-  if (phase === "expiring") {
+  if (phase === "free") {
+    title = "Your store is live on the Free plan";
+    meta = IS_IOS
+      ? "Premium themes, your logo and advanced storefront sections are paused on this plan."
+      : "Premium themes, your logo and advanced storefront sections are paused. Pick a plan to bring them back.";
+  } else if (phase === "expiring") {
     title = formatExpiringTitle(days);
     meta = IS_IOS
       ? "Your current billing period is nearing its end."

@@ -105,6 +105,17 @@ export interface StorefrontDetailsData {
     isTrial: boolean;
     daysRemaining: number;
     gracePeriodInDays: number;
+    /** On the free fallback plan (trial ended, nothing paid yet). */
+    isFree?: boolean;
+    planName?: string | null;
+    /** When the trial ended and the store moved to Free. Null once a paid
+     *  plan is active. Drives the plan-status modal on Home. */
+    demotedToFreeAtUtc?: string | null;
+    /** When the inactivity sweep parked the storefront in draft. */
+    unpublishedForInactivityAtUtc?: string | null;
+    monthlyOrderLimit?: number | null;
+    ordersThisMonth?: number;
+    ordersPaused?: boolean;
   };
 }
 
@@ -486,6 +497,9 @@ export interface ApiSubscriptionPlan {
   features: string[];
   isPopular: boolean;
   isActive: boolean;
+  /** The plan trials fall onto when they end. Never purchasable; the
+   *  picker hides it. */
+  isFreeFallback?: boolean;
   badge: string | null;
   buttonText: string;
   buttonStyle: string;

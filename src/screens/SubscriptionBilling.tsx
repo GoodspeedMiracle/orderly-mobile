@@ -36,7 +36,7 @@ import { useRestoreApplePurchases } from "../hooks/useRestoreApplePurchases";
 
 type ScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
-type StatusKind = "trial" | "active" | "expiring" | "expired" | "none";
+type StatusKind = "trial" | "free" | "active" | "expiring" | "expired" | "none";
 
 const statusStyles: Record<
   StatusKind,
@@ -55,6 +55,13 @@ const statusStyles: Record<
     border: "border-blue-100",
     text: "text-blue-700",
     dot: "bg-blue-500",
+  },
+  free: {
+    label: "Free plan",
+    bg: "bg-slate-100",
+    border: "border-slate-200",
+    text: "text-slate-700",
+    dot: "bg-slate-500",
   },
   active: {
     label: "Active",
@@ -200,10 +207,15 @@ export default function SubscriptionBilling() {
   // Derived state from currentSub
   const hasSubscription = !!currentSub?.subscriptionPlan?.id;
   const isTrial = !!currentSub?.isTrialPeriod;
+  // The free plan row carries the "FREE" payment reference and a
+  // far-future expiry; it never counts down and is never "expiring".
+  const isFree =
+    !isTrial &&
+    (currentSub?.paymentReference ?? "").toUpperCase() === "FREE";
   const daysRemaining = currentSub?.daysRemaining ?? -1;
-  const isExpired = hasSubscription && daysRemaining <= 0;
+  const isExpired = hasSubscription && !isFree && daysRemaining <= 0;
   const isExpiringSoon =
-    hasSubscription && !isExpired && daysRemaining > 0 && daysRemaining <= 7;
+    hasSubscription && !isFree && !isExpired && daysRemaining > 0 && daysRemaining <= 7;
 
   const statusKind: StatusKind = !hasSubscription
     ? "none"
@@ -211,6 +223,8 @@ export default function SubscriptionBilling() {
     ? "expired"
     : isTrial
     ? "trial"
+    : isFree
+    ? "free"
     : isExpiringSoon
     ? "expiring"
     : "active";
@@ -226,7 +240,7 @@ export default function SubscriptionBilling() {
   const { progressPct, totalDays } = useMemo(() => {
     const start = currentSub?.startDate;
     const end = currentSub?.expiryDate;
-    if (!start || !end) return { progressPct: 0, totalDays: 0 };
+    if (isFree || !start || !end) return { progressPct: 0, totalDays: 0 };
     const total = Math.max(
       1,
       Math.ceil(
@@ -238,7 +252,7 @@ export default function SubscriptionBilling() {
       progressPct: Math.min(100, (elapsed / total) * 100),
       totalDays: total,
     };
-  }, [currentSub?.startDate, currentSub?.expiryDate, daysRemaining]);
+  }, [currentSub?.startDate, currentSub?.expiryDate, daysRemaining, isFree]);
 
   const progressBarBg = isExpired
     ? "bg-rose-500"
@@ -261,8 +275,11 @@ export default function SubscriptionBilling() {
     if (isTrial) {
       return { label: "Manage plan", icon: "card-outline" as const };
     }
+    if (isFree) {
+      return { label: "Choose a plan", icon: "rocket-outline" as const };
+    }
     return { label: "Upgrade plan", icon: "trending-up-outline" as const };
-  }, [statusKind, isTrial]);
+  }, [statusKind, isTrial, isFree]);
 
   const handlePrimaryCta = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -276,7 +293,8 @@ export default function SubscriptionBilling() {
       // plan, so they should be able to pick ANY plan (including that
       // default) when they convert. Without this, a trial user finds
       // their auto-assigned starter plan greyed out as "current".
-      currentPlanActive: hasSubscription && !isExpired && !isTrial,
+      // The free plan is not a paid plan either: every plan is selectable.
+      currentPlanActive: hasSubscription && !isExpired && !isTrial && !isFree,
     } as any);
   };
 
@@ -403,6 +421,18 @@ export default function SubscriptionBilling() {
                 body={`${daysRemaining} day${
                   daysRemaining === 1 ? "" : "s"
                 } left. Subscribe to keep all features after the trial.`}
+              />
+            )}
+            {statusKind === "free" && (
+              <ActionBanner
+                tone="blue"
+                icon="gift-outline"
+                title="You're on the Free plan"
+                body={
+                  Platform.OS === "ios"
+                    ? "Your trial has ended. Your store stays live with the Free plan's features."
+                    : "Your trial has ended. Your store stays live with the Free plan's features; pick a plan to bring premium themes, your logo and the rest back."
+                }
               />
             )}
 
@@ -597,7 +627,7 @@ export default function SubscriptionBilling() {
                 <BillingRow
                   icon="calendar-outline"
                   label={isExpired ? "Expired on" : "Ends on"}
-                  value={formatDate(currentSub?.expiryDate)}
+                  value={isFree ? "No expiry" : formatDate(currentSub?.expiryDate)}
                   valueClassName={isExpired ? "text-rose-700" : undefined}
                 />
                 <View className="px-5 py-4 flex-row items-start gap-3">

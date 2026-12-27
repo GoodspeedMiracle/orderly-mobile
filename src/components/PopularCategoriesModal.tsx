@@ -38,6 +38,7 @@ const MAX = 6;
 export interface PopularCategoryTile {
   catalogCategoryId: number;
   imageUrl?: string | null;
+  name?: string | null;
 }
 
 interface DraftTile {
@@ -138,6 +139,9 @@ export default function PopularCategoriesModal({ visible, onClose }: Props) {
         popularCategories: tiles.map((t) => ({
           catalogCategoryId: t.catalogCategoryId,
           imageUrl: t.imageUrl.trim() || null,
+          // Snapshot the category name so the storefront can label the
+          // tile even if the live category lookup is unavailable.
+          name: categoryById.get(t.catalogCategoryId)?.name?.trim() || null,
         })),
       };
       await updateVendorSettings({ storeFrontJson: merged });

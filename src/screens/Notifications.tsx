@@ -38,56 +38,23 @@ interface TypeStyle {
   icon: IoniconName;
   iconColor: string;
   iconBg: string;
-  accent: string;
   label: string;
 }
 
-// Muted, mature palette — same hue families as before but desaturated
-// + darker so the row reads as "professional dashboard" rather than
-// "kid-colourful". Each type still gets a distinct identity, but the
-// page no longer looks like five different brands stacked.
+// Quiet palette. Each type keeps a faint tint on its disk so the list is
+// scannable, but nothing shouts: the row is carried by typography, the
+// way a Twitter or Instagram activity feed does it.
 const TYPE_STYLES: Record<string, TypeStyle> = {
-  order: {
-    icon: "bag-handle",
-    iconColor: "#0f766e",
-    iconBg: "#f0fdfa",
-    accent: "#0d9488",
-    label: "Order",
-  },
-  stock: {
-    icon: "warning",
-    iconColor: "#a16207",
-    iconBg: "#fefce8",
-    accent: "#ca8a04",
-    label: "Stock",
-  },
-  payout: {
-    icon: "checkmark-circle",
-    iconColor: "#15803d",
-    iconBg: "#f0fdf4",
-    accent: "#16a34a",
-    label: "Payout",
-  },
-  performance: {
-    icon: "trending-up",
-    iconColor: "#1e40af",
-    iconBg: "#eff6ff",
-    accent: "#2563eb",
-    label: "Insights",
-  },
-  subscription: {
-    icon: "star",
-    iconColor: "#6d28d9",
-    iconBg: "#f5f3ff",
-    accent: "#7c3aed",
-    label: "Plan",
-  },
+  order: { icon: "bag-handle-outline", iconColor: "#0f766e", iconBg: "#ecfdf5", label: "Order" },
+  stock: { icon: "cube-outline", iconColor: "#b45309", iconBg: "#fffbeb", label: "Stock" },
+  payout: { icon: "wallet-outline", iconColor: "#15803d", iconBg: "#f0fdf4", label: "Payout" },
+  performance: { icon: "trending-up-outline", iconColor: "#1d4ed8", iconBg: "#eff6ff", label: "Insight" },
+  subscription: { icon: "sparkles-outline", iconColor: "#6d28d9", iconBg: "#f5f3ff", label: "Plan" },
 };
 const FALLBACK_STYLE: TypeStyle = {
-  icon: "information-circle",
-  iconColor: "#475569",
-  iconBg: "#f8fafc",
-  accent: "#64748b",
+  icon: "notifications-outline",
+  iconColor: "#374151",
+  iconBg: "#f3f4f6",
   label: "Update",
 };
 const styleFor = (type: NotificationType) =>
@@ -110,11 +77,11 @@ const getDateGroup = (iso: string) => {
     (today.getTime() - created.getTime()) / (1000 * 60 * 60 * 24);
   if (diffDays < 1) return "Today";
   if (diffDays < 2) return "Yesterday";
-  if (diffDays < 7) return "This Week";
-  if (diffDays < 30) return "This Month";
+  if (diffDays < 7) return "This week";
+  if (diffDays < 30) return "This month";
   return "Earlier";
 };
-const SECTION_ORDER = ["Today", "Yesterday", "This Week", "This Month", "Earlier"];
+const SECTION_ORDER = ["Today", "Yesterday", "This week", "This month", "Earlier"];
 
 const haptic = () => {
   if (Platform.OS === "ios") {
@@ -252,451 +219,328 @@ export default function Notifications() {
     navigation.navigate(route as any, params);
   };
 
-  const renderRow = (item: AppNotification) => {
+  const renderRow = (item: AppNotification, isLast: boolean) => {
     const style = styleFor(item.type);
     const isUnread = !item.isRead;
 
-    // Row design notes:
-    //   • Type colour is carried by the icon disk only — the previous
-    //     coloured vertical strip on the left was redundant noise.
-    //   • State (unread/read) is carried by a single thin brand-blue
-    //     rail on the left edge AND a slight title weight bump.
-    //     This kills the old "type-label + unread dot" two-line
-    //     header above the title.
-    //   • Background tone shifts very slightly for unread so the
-    //     stack is scannable from the corner of the eye.
+    // Feed-style row: full width, hairline separators, no card chrome.
+    // Unread is carried by weight and a single small dot beside the
+    // time. Nothing else changes between read and unread.
     return (
       <Pressable
         key={item.id}
         onPress={() => handleNotificationPress(item)}
-        className={`mb-2 overflow-hidden rounded-2xl border active:opacity-90 ${
-          isUnread
-            ? "bg-white border-blue-100"
-            : "bg-white border-gray-100"
-        }`}
-        style={{
-          shadowColor: "#0f172a",
-          shadowOffset: { width: 0, height: 1 },
-          shadowOpacity: isUnread ? 0.05 : 0.03,
-          shadowRadius: 4,
-          elevation: 1,
-        }}
+        className="active:bg-gray-50"
       >
-        <View className="flex-row">
-          {/* Unread rail — only renders for unread, single brand-blue
-              line, narrower than the old coloured strip. */}
-          {isUnread && (
-            <View style={{ width: 3, backgroundColor: "#0080ff" }} />
-          )}
+        <View className="flex-row px-5 py-4">
+          <View
+            className="w-11 h-11 rounded-full items-center justify-center mr-3.5"
+            style={{ backgroundColor: style.iconBg }}
+          >
+            <Ionicons name={style.icon} size={19} color={style.iconColor} />
+          </View>
 
-          <View className="flex-row flex-1 p-4">
-            <View
-              className="w-11 h-11 rounded-2xl items-center justify-center mr-3.5"
-              style={{ backgroundColor: style.iconBg }}
-            >
-              <Ionicons name={style.icon} size={20} color={style.iconColor} />
-            </View>
-
-            <View className="flex-1 mr-2 min-w-0">
-              <View className="flex-row items-baseline justify-between gap-2 mb-1">
+          <View className="flex-1 min-w-0">
+            <View className="flex-row items-start justify-between gap-3">
+              <Text
+                className="flex-1 text-[15px] text-gray-900"
+                numberOfLines={2}
+                style={{
+                  fontFamily: isUnread
+                    ? "PlusJakartaSans_700Bold"
+                    : "PlusJakartaSans_600SemiBold",
+                  lineHeight: 20,
+                  letterSpacing: -0.2,
+                }}
+              >
+                {item.title}
+              </Text>
+              <View className="flex-row items-center gap-1.5 pt-[3px]">
+                {isUnread && (
+                  <View
+                    style={{
+                      width: 7,
+                      height: 7,
+                      borderRadius: 4,
+                      backgroundColor: "#0080ff",
+                    }}
+                  />
+                )}
                 <Text
-                  className={`text-[15px] tracking-tight text-gray-900 flex-1 ${
-                    isUnread ? "font-extrabold" : "font-bold"
-                  }`}
-                  numberOfLines={2}
-                  style={{ lineHeight: 20 }}
-                >
-                  {item.title}
-                </Text>
-                <Text
-                  className={`text-[11px] flex-shrink-0 ${
-                    isUnread ? "text-gray-700 font-bold" : "text-gray-400 font-medium"
-                  }`}
-                  style={{ fontVariant: ["tabular-nums"] }}
+                  className="text-[12px] text-gray-400"
+                  style={{
+                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontVariant: ["tabular-nums"],
+                  }}
                 >
                   {formatRelativeTime(item.createdAt)}
                 </Text>
               </View>
-              <Text
-                className="text-[12.5px] text-gray-500 leading-[18px]"
-                numberOfLines={2}
-              >
-                {item.message}
-              </Text>
             </View>
-
-            <Ionicons
-              name="chevron-forward"
-              size={14}
-              color="#cbd5e1"
-              style={{ alignSelf: "center" }}
-            />
+            <Text
+              className="text-[13.5px] mt-[3px]"
+              numberOfLines={2}
+              style={{
+                color: isUnread ? "#374151" : "#6b7280",
+                lineHeight: 19,
+                fontFamily: "PlusJakartaSans_400Regular",
+              }}
+            >
+              {item.message}
+            </Text>
           </View>
         </View>
+        {!isLast && <View className="h-px bg-gray-100 ml-[76px]" />}
       </Pressable>
     );
   };
 
-  // Brand-blue (#0080ff) hero. Layout: small "Inbox" eyebrow tucked
-  // top-left, hero numeral + meta filling the body, mark-all CTA
-  // anchored on its own row so it never crowds the headline. The
-  // earlier card stacked everything left-aligned and the CTA hung
-  // off the bottom-left without breathing room.
-  const HeroCard = (
-    <View
-      className="mx-5 mt-4 mb-5 rounded-3xl overflow-hidden px-5 pt-5 pb-5"
-      style={{
-        backgroundColor: "#0080ff",
-        shadowColor: "#0080ff",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.25,
-        shadowRadius: 18,
-        elevation: 6,
-      }}
-    >
-      {/* Eyebrow */}
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-row items-center gap-2">
-          <View className="w-7 h-7 rounded-full bg-white/15 items-center justify-center">
-            <Ionicons name="notifications" size={14} color="white" />
-          </View>
-          <Text
-            className="text-white/85 text-[10.5px] font-extrabold uppercase"
-            style={{ letterSpacing: 1.5 }}
-          >
-            Inbox
-          </Text>
-        </View>
-        {unreadCount > 0 && (
-          <View className="bg-white/15 px-2.5 h-6 rounded-full items-center justify-center">
-            <Text
-              className="text-white text-[11px] font-extrabold"
-              style={{ fontVariant: ["tabular-nums"] }}
-            >
-              {unreadCount} unread
-            </Text>
-          </View>
-        )}
-      </View>
-
-      {/* Headline */}
-      {unreadCount > 0 ? (
-        <>
-          <View className="flex-row items-baseline gap-2">
-            <Text
-              className="text-white font-extrabold tracking-tight"
-              style={{ fontSize: 44, lineHeight: 46, fontVariant: ["tabular-nums"] }}
-            >
-              {unreadCount}
-            </Text>
-            <Text className="text-white/80 text-[18px] font-bold tracking-tight">
-              new update{unreadCount === 1 ? "" : "s"}
-            </Text>
-          </View>
-          <Text className="text-white/75 text-[12.5px] mt-1.5 leading-[18px]">
-            Tap a card to open the screen it belongs to.
-          </Text>
-        </>
-      ) : (
-        <>
-          <Text className="text-white text-[26px] font-extrabold tracking-tight leading-[30px]">
-            You&apos;re all caught up
-          </Text>
-          <Text className="text-white/75 text-[12.5px] mt-1.5 leading-[18px]">
-            We&apos;ll let you know the moment something needs you.
-          </Text>
-        </>
-      )}
-
-      {/* Mark all read — refined pill on its own row */}
-      {unreadCount > 0 && (
-        <Pressable
-          onPress={handleMarkAllRead}
-          disabled={markingAllRead}
-          className="mt-5 self-start flex-row items-center gap-1.5 bg-white rounded-full px-3.5 h-9 active:bg-white/90"
-          style={{
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.12,
-            shadowRadius: 6,
-            elevation: 3,
-          }}
-        >
-          {markingAllRead ? (
-            <ActivityIndicator size="small" color="#0080ff" />
-          ) : (
-            <Ionicons name="checkmark-done" size={14} color="#0080ff" />
-          )}
-          <Text
-            className="text-[12.5px] font-extrabold"
-            style={{ color: "#0080ff" }}
-          >
-            {markingAllRead ? "Marking…" : "Mark all read"}
-          </Text>
-        </Pressable>
-      )}
-    </View>
-  );
-
-  const FilterChips = (
-    <View className="flex-row px-5 mb-3">
+  // Text tabs with a short underline, the way social feeds switch
+  // between All and Mentions. No pills, no counters in bubbles.
+  const Tabs = (
+    <View className="flex-row border-b border-gray-100 bg-white px-5">
       {(
         [
-          { key: "all", label: "All", count: notifications.length },
-          { key: "unread", label: "Unread", count: unreadCount },
+          { key: "all", label: "All" },
+          { key: "unread", label: unreadCount > 0 ? `Unread (${unreadCount})` : "Unread" },
         ] as const
-      ).map((filter) => {
-        const isActive = activeFilter === filter.key;
+      ).map((tab) => {
+        const isActive = activeFilter === tab.key;
         return (
           <Pressable
-            key={filter.key}
+            key={tab.key}
             onPress={() => {
               haptic();
-              setActiveFilter(filter.key);
+              setActiveFilter(tab.key);
             }}
-            className={`flex-row items-center gap-2 px-4 h-9 rounded-full border mr-2 ${
-              isActive
-                ? "bg-gray-900 border-gray-900"
-                : "bg-white border-gray-200"
-            }`}
+            className="mr-7 pt-3 pb-0"
+            hitSlop={{ top: 6, bottom: 6 }}
           >
             <Text
-              className={`text-[13px] font-semibold ${
-                isActive ? "text-white" : "text-gray-700"
-              }`}
+              className="text-[14.5px]"
+              style={{
+                color: isActive ? "#111827" : "#9ca3af",
+                fontFamily: isActive
+                  ? "PlusJakartaSans_700Bold"
+                  : "PlusJakartaSans_600SemiBold",
+                fontVariant: ["tabular-nums"],
+              }}
             >
-              {filter.label}
+              {tab.label}
             </Text>
-            {filter.count > 0 && (
-              <View
-                className={`px-1.5 rounded-full ${
-                  isActive ? "bg-white/20" : "bg-gray-100"
-                }`}
-              >
-                <Text
-                  className={`text-[11px] font-bold ${
-                    isActive ? "text-white" : "text-gray-600"
-                  }`}
-                >
-                  {filter.count}
-                </Text>
-              </View>
-            )}
+            <View
+              className="mt-2.5 rounded-full"
+              style={{
+                height: 2.5,
+                backgroundColor: isActive ? "#111827" : "transparent",
+              }}
+            />
           </Pressable>
         );
       })}
     </View>
   );
 
-  const EmptyState = (
-    <View className="items-center px-8 py-20">
-      <View
-        className="w-16 h-16 rounded-3xl items-center justify-center mb-5"
-        style={{ backgroundColor: "#eff6ff" }}
+  const MarkAllRead =
+    unreadCount > 0 ? (
+      <Pressable
+        onPress={handleMarkAllRead}
+        disabled={markingAllRead}
+        hitSlop={8}
+        className="h-9 px-1 justify-center active:opacity-60"
       >
+        {markingAllRead ? (
+          <ActivityIndicator size="small" color="#0080ff" />
+        ) : (
+          <Text
+            className="text-[13.5px]"
+            style={{ color: "#0080ff", fontFamily: "PlusJakartaSans_600SemiBold" }}
+          >
+            Mark all read
+          </Text>
+        )}
+      </Pressable>
+    ) : null;
+
+  const EmptyState = (
+    <View className="items-center px-10 pt-24">
+      <View className="w-14 h-14 rounded-full items-center justify-center mb-5 bg-gray-100">
         <Ionicons
-          name={
-            activeFilter === "unread"
-              ? "checkmark-done-circle"
-              : "notifications-outline"
-          }
-          size={28}
-          color="#0080ff"
+          name={activeFilter === "unread" ? "checkmark-done-outline" : "notifications-outline"}
+          size={24}
+          color="#374151"
         />
       </View>
-      <Text className="text-gray-900 text-[17px] font-extrabold tracking-tight mb-1.5">
-        {activeFilter === "unread" ? "Inbox zero" : "Nothing yet"}
+      <Text
+        className="text-gray-900 text-[17px] mb-1.5"
+        style={{ fontFamily: "PlusJakartaSans_700Bold", letterSpacing: -0.2 }}
+      >
+        {activeFilter === "unread" ? "You're all caught up" : "Nothing here yet"}
       </Text>
-      <Text className="text-gray-500 text-center text-[13px] leading-[19px] max-w-xs">
+      <Text
+        className="text-gray-500 text-center text-[13.5px] leading-[20px]"
+        style={{ fontFamily: "PlusJakartaSans_400Regular" }}
+      >
         {activeFilter === "unread"
-          ? "Every notification has been read. Nice work."
-          : "We'll let you know about orders, payouts, and anything else that needs your attention."}
+          ? "New activity will show up here as it happens."
+          : "Orders, payouts and anything that needs your attention will appear here."}
       </Text>
     </View>
   );
 
   // Only show the full-screen spinner on the very first load — once the
   // cache has anything, we render the list (possibly stale) and let
-  // background refetch update in place. Massively faster perceived
-  // load on subsequent visits.
+  // background refetch update in place.
   if (isPending && !data) {
     return (
-      <SafeAreaView className="flex-1 bg-gray-50" edges={["top"]}>
+      <SafeAreaView className="flex-1 bg-white" edges={["top"]}>
         <StatusBar barStyle="dark-content" backgroundColor="#fff" />
         <ScreenHeader title="Notifications" />
         <View className="flex-1 justify-center items-center">
-          <ActivityIndicator size="large" color="#2563eb" />
+          <ActivityIndicator size="small" color="#111827" />
         </View>
       </SafeAreaView>
     );
   }
 
+  const detailStyle = detail ? styleFor(detail.type) : null;
+
   return (
-    <View className="flex-1 bg-gray-50">
+    <View className="flex-1 bg-white">
       <StatusBar barStyle="dark-content" backgroundColor="#fff" />
-      <ScreenHeader title="Notifications" />
+      <ScreenHeader title="Notifications" right={MarkAllRead} />
+      {Tabs}
 
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 48 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onPullRefresh}
-            tintColor="#2563eb"
+            tintColor="#111827"
           />
         }
       >
-        {HeroCard}
-        {FilterChips}
-
-        <View className="px-5">
-          {sections.length === 0 ? (
-            EmptyState
-          ) : (
-            sections.map((section, sectionIdx) => (
-              <View key={section.title} className={sectionIdx === 0 ? "" : "mt-5"}>
-                {/* Section header: tiny caps label + hairline rule.
-                    Gives the inbox a documentary feel, scannable
-                    without competing with the row titles. */}
-                <View className="flex-row items-center gap-3 mb-3 mt-1">
-                  <Text
-                    className="text-[10.5px] font-extrabold text-gray-500 uppercase"
-                    style={{ letterSpacing: 1.5 }}
-                  >
-                    {section.title}
-                  </Text>
-                  <View className="flex-1 h-px bg-gray-200/70" />
-                  <Text
-                    className="text-[10.5px] font-bold text-gray-400 tabular-nums"
-                    style={{ fontVariant: ["tabular-nums"] }}
-                  >
-                    {section.data.length}
-                  </Text>
-                </View>
-                {section.data.map(renderRow)}
+        {sections.length === 0
+          ? EmptyState
+          : sections.map((section) => (
+              <View key={section.title}>
+                <Text
+                  className="px-5 pt-5 pb-1 text-[15px] text-gray-900"
+                  style={{ fontFamily: "PlusJakartaSans_700Bold", letterSpacing: -0.2 }}
+                >
+                  {section.title}
+                </Text>
+                {section.data.map((item, idx) =>
+                  renderRow(item, idx === section.data.length - 1),
+                )}
               </View>
-            ))
-          )}
-        </View>
+            ))}
       </ScrollView>
 
-      {/* Detail modal — opens for non-routed notifications (e.g.
-          broadcasts) so the vendor can read the entire message body
-          without truncation. Routed notifications still navigate
-          straight to their destination as before. */}
+      {/* Detail sheet for notifications with no destination (broadcasts
+          and announcements). Slides up from the bottom and shows the
+          full message in plain, quiet typography. */}
       <Modal
         visible={detail != null}
-        animationType="fade"
+        animationType="slide"
         transparent
         statusBarTranslucent
         onRequestClose={() => setDetail(null)}
       >
-        <View className="flex-1 bg-black/60 justify-center px-5">
-          {detail ? (
-            (() => {
-              const s = styleFor(detail.type);
-              return (
-                <View
-                  className="bg-white rounded-3xl overflow-hidden"
-                  style={{
-                    shadowColor: "#0f172a",
-                    shadowOffset: { width: 0, height: 12 },
-                    shadowOpacity: 0.25,
-                    shadowRadius: 24,
-                    elevation: 12,
-                  }}
-                >
-                  {/* Tinted header strip — matches the row's accent so
-                      the modal feels like a continuation of the tap, not
-                      a new context. */}
+        <View className="flex-1 justify-end">
+          <Pressable
+            className="absolute inset-0"
+            style={{ backgroundColor: "rgba(17, 24, 39, 0.45)" }}
+            onPress={() => setDetail(null)}
+          />
+          {detail && detailStyle ? (
+            <SafeAreaView
+              edges={["bottom"]}
+              className="bg-white rounded-t-[28px]"
+              style={{ maxHeight: "85%" }}
+            >
+              <View className="items-center pt-2.5 pb-1">
+                <View className="w-9 h-1 rounded-full bg-gray-200" />
+              </View>
+
+              <View className="px-6 pt-4 pb-3 flex-row items-start justify-between">
+                <View className="flex-row items-center gap-3 flex-1 pr-3">
                   <View
-                    style={{
-                      height: 4,
-                      backgroundColor: s.accent,
-                    }}
-                  />
-
-                  <View className="px-5 pt-5 pb-4">
-                    <View className="flex-row items-start gap-3">
-                      <View
-                        className="w-12 h-12 rounded-2xl items-center justify-center"
-                        style={{ backgroundColor: s.iconBg }}
-                      >
-                        <Ionicons name={s.icon} size={22} color={s.iconColor} />
-                      </View>
-                      <View className="flex-1 pr-1 pt-0.5">
-                        <View className="flex-row items-center gap-2 mb-1">
-                          <Text
-                            className="text-[10px] font-extrabold uppercase tracking-[1.2px]"
-                            style={{ color: s.accent }}
-                          >
-                            {s.label}
-                          </Text>
-                          <Text className="text-[10.5px] text-gray-400 font-medium">
-                            · {formatRelativeTime(detail.createdAt)}
-                          </Text>
-                        </View>
-                        <Text
-                          className="text-[18px] text-gray-900 tracking-tight"
-                          style={{
-                            fontFamily: "PlusJakartaSans_700Bold",
-                            lineHeight: 24,
-                          }}
-                        >
-                          {detail.title}
-                        </Text>
-                      </View>
-                      <Pressable
-                        onPress={() => setDetail(null)}
-                        hitSlop={8}
-                        className="w-9 h-9 rounded-full items-center justify-center bg-gray-100 active:bg-gray-200"
-                      >
-                        <Ionicons name="close" size={18} color="#374151" />
-                      </Pressable>
-                    </View>
-                  </View>
-
-                  {/* Body — scrollable for very long broadcasts so the
-                      modal never overflows the device. */}
-                  <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    style={{ maxHeight: 360 }}
-                    contentContainerStyle={{
-                      paddingHorizontal: 20,
-                      paddingBottom: 16,
-                    }}
+                    className="w-10 h-10 rounded-full items-center justify-center"
+                    style={{ backgroundColor: detailStyle.iconBg }}
                   >
-                    <Text className="text-[14px] text-gray-700 leading-[21px]">
-                      {detail.message}
+                    <Ionicons
+                      name={detailStyle.icon}
+                      size={18}
+                      color={detailStyle.iconColor}
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text
+                      className="text-[12.5px] text-gray-500"
+                      style={{ fontFamily: "PlusJakartaSans_500Medium" }}
+                    >
+                      {detailStyle.label}
                     </Text>
-                  </ScrollView>
-
-                  <View className="px-5 pt-3 pb-5 border-t border-gray-100 bg-white">
-                    <Pressable
-                      onPress={() => setDetail(null)}
-                      className="h-12 rounded-2xl bg-blue-600 items-center justify-center flex-row gap-2 active:bg-blue-700"
+                    <Text
+                      className="text-[12.5px] text-gray-400"
                       style={{
-                        shadowColor: "#2563eb",
-                        shadowOffset: { width: 0, height: 4 },
-                        shadowOpacity: 0.25,
-                        shadowRadius: 10,
-                        elevation: 4,
+                        fontFamily: "PlusJakartaSans_500Medium",
+                        fontVariant: ["tabular-nums"],
                       }}
                     >
-                      <Ionicons name="checkmark" size={15} color="white" />
-                      <Text
-                        className="text-white text-[14.5px]"
-                        style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-                      >
-                        Got it
-                      </Text>
-                    </Pressable>
+                      {formatRelativeTime(detail.createdAt)}
+                    </Text>
                   </View>
                 </View>
-              );
-            })()
+                <Pressable
+                  onPress={() => setDetail(null)}
+                  hitSlop={10}
+                  className="w-8 h-8 rounded-full items-center justify-center bg-gray-100 active:bg-gray-200"
+                >
+                  <Ionicons name="close" size={16} color="#374151" />
+                </Pressable>
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 8 }}
+              >
+                <Text
+                  className="text-[21px] text-gray-900 mb-3"
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    lineHeight: 27,
+                    letterSpacing: -0.4,
+                  }}
+                >
+                  {detail.title}
+                </Text>
+                <Text
+                  className="text-[15.5px] text-gray-700"
+                  style={{ fontFamily: "PlusJakartaSans_400Regular", lineHeight: 24 }}
+                >
+                  {detail.message}
+                </Text>
+              </ScrollView>
+
+              <View className="px-6 pt-4 pb-3">
+                <Pressable
+                  onPress={() => setDetail(null)}
+                  className="h-12 rounded-full bg-gray-900 items-center justify-center active:bg-gray-800"
+                >
+                  <Text
+                    className="text-white text-[15px]"
+                    style={{ fontFamily: "PlusJakartaSans_600SemiBold" }}
+                  >
+                    Done
+                  </Text>
+                </Pressable>
+              </View>
+            </SafeAreaView>
           ) : null}
         </View>
       </Modal>

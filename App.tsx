@@ -18,6 +18,7 @@ import {
 } from '@expo-google-fonts/quicksand';
 import {
   PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
   PlusJakartaSans_800ExtraBold,
@@ -31,6 +32,7 @@ export default function App() {
     Quicksand_600SemiBold,
     Quicksand_700Bold,
     PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
     PlusJakartaSans_600SemiBold,
     PlusJakartaSans_700Bold,
     PlusJakartaSans_800ExtraBold,

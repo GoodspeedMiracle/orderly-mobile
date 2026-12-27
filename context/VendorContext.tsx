@@ -78,6 +78,12 @@ export interface StoreData {
   newestCatalogItems?: Product[] | null;
   vendorOnboardProgressResponse: VendorOnboardProgress;
   storeSubscription: StoreSubscription;
+  /** Foreign currencies the vendor lets customers view prices in
+   *  (ISO codes; NGN is always on). Saved through the storefront
+   *  settings update. */
+  displayCurrencies?: string[] | null;
+  /** False when the vendor hid the storefront currency picker. */
+  currencySwitcherEnabled?: boolean | null;
   slugUrl: string | null;
   isVerified: boolean;
   isEmailVerified: boolean;

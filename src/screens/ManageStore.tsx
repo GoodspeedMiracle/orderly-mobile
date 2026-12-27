@@ -28,6 +28,7 @@ import StoreLogoModal from "../components/StoreLogoModal";
 import BrandAssetsModal from "../components/BrandAssetsModal";
 import ThemeLayoutModal from "../components/ThemeAndLayout";
 import TypographyModal from "../components/TypographyModal";
+import CurrenciesModal from "../components/CurrenciesModal";
 import ContactUsSectionModal from "../components/ContactUsModal";
 import CustomerReviewsModal from "../components/CustomerReviewsModal";
 import FeaturedProductsModal from "../components/FeaturedProductsModal";
@@ -235,6 +236,7 @@ export default function ManageStoreScreen() {
   const [showStoreLogoModal, setShowStoreLogoModal] = useState(false);
   const [showThemeLayoutModal, setShowThemeLayoutModal] = useState(false);
   const [showTypographyModal, setShowTypographyModal] = useState(false);
+  const [showCurrenciesModal, setShowCurrenciesModal] = useState(false);
   // Advanced storefront content (Grace template). Each section is a
   // standalone bottom-sheet editor that mutates one slice of
   // `storeFrontJson` and saves through the shared
@@ -295,6 +297,8 @@ export default function ManageStoreScreen() {
   }, [storeData]);
   const themeConfigured = !!storeData?.templateId;
   const typographyConfigured = !!(storeData as any)?.storeFrontJson?.fontFamily;
+  const currenciesConfigured = (storeData?.displayCurrencies?.length ?? 0) > 0;
+  const currencyPickerHidden = storeData?.currencySwitcherEnabled === false;
   const logoConfigured = !!storeData?.logoUrl;
   const brandConfigured = !!(
     storeData?.primaryColor ||
@@ -742,6 +746,21 @@ export default function ManageStoreScreen() {
               />
 
               <SectionRow
+                icon="cash-outline"
+                title="Currencies"
+                subtitle={
+                  currencyPickerHidden
+                    ? "Picker hidden · naira only"
+                    : currenciesConfigured
+                      ? `Naira plus ${storeData!.displayCurrencies!.join(", ")}`
+                      : "Let customers view prices in $ or £"
+                }
+                tone="emerald"
+                configured={currenciesConfigured}
+                onPress={() => setShowCurrenciesModal(true)}
+              />
+
+              <SectionRow
                 icon="image-outline"
                 title="Store Logo"
                 subtitle={
@@ -904,6 +923,11 @@ export default function ManageStoreScreen() {
       <TypographyModal
         visible={showTypographyModal}
         onClose={() => setShowTypographyModal(false)}
+      />
+
+      <CurrenciesModal
+        visible={showCurrenciesModal}
+        onClose={() => setShowCurrenciesModal(false)}
       />
 
       {/* Paywall — opened when a vendor taps a gated section their plan

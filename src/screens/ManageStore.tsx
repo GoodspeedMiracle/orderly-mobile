@@ -8,12 +8,12 @@ import {
   Alert,
   Clipboard,
   ActivityIndicator,
+  StyleSheet,
 } from "react-native";
 import { useState, useMemo } from "react";
 import { useNavigation } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Haptics from "expo-haptics";
 import Svg, { Circle } from "react-native-svg";
 
@@ -45,17 +45,42 @@ type TabKey = "sections" | "branding";
 
 type SectionTone = "blue" | "purple" | "emerald" | "pink" | "orange" | "cyan";
 
-const TONE_STYLES: Record<
-  SectionTone,
-  { bg: string; iconColor: string }
-> = {
-  blue: { bg: "bg-blue-50", iconColor: "#2563eb" },
-  purple: { bg: "bg-violet-50", iconColor: "#7c3aed" },
-  emerald: { bg: "bg-emerald-50", iconColor: "#059669" },
-  pink: { bg: "bg-pink-50", iconColor: "#db2777" },
-  orange: { bg: "bg-orange-50", iconColor: "#ea580c" },
-  cyan: { bg: "bg-cyan-50", iconColor: "#0891b2" },
-};
+// Shared card chrome, identical to the rest of the app.
+const CARD_STYLE = {
+  borderRadius: 20,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: "rgba(15, 23, 42, 0.10)",
+  shadowColor: "#0f172a",
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.03,
+  shadowRadius: 8,
+  elevation: 1,
+} as const;
+const HAIRLINE = "rgba(15, 23, 42, 0.10)";
+const META_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 12,
+  color: "#94a3b8",
+  letterSpacing: -0.1,
+} as const;
+
+function SectionTitle({ children, top }: { children: React.ReactNode; top?: boolean }) {
+  return (
+    <Text
+      style={{
+        fontFamily: "PlusJakartaSans_600SemiBold",
+        fontSize: 13,
+        color: "#64748b",
+        letterSpacing: -0.1,
+        marginBottom: 8,
+        marginTop: top ? 24 : 0,
+        paddingHorizontal: 4,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
 
 interface SectionRowProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -70,19 +95,20 @@ interface SectionRowProps {
    *  paywall instead of opening the underlying editor. The press handler
    *  itself is unchanged — gate the action in the parent's onPress. */
   locked?: boolean;
+  /** First row in a group draws no top hairline. */
+  first?: boolean;
 }
 
 function SectionRow({
   icon,
   title,
   subtitle,
-  tone,
   configured,
   preview,
   onPress,
   locked,
+  first,
 }: SectionRowProps) {
-  const toneStyle = TONE_STYLES[tone];
   const handlePress = () => {
     if (Platform.OS === "ios") {
       Haptics.selectionAsync().catch(() => {});
@@ -91,78 +117,67 @@ function SectionRow({
   };
 
   return (
-    <Pressable
-      onPress={handlePress}
-      className="flex-row items-center bg-white rounded-2xl px-4 py-3.5 mb-3 border border-gray-100 active:bg-gray-50"
-      style={{
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-        elevation: 1,
-      }}
-    >
+    <Pressable onPress={handlePress} className="active:bg-gray-50" style={{ paddingLeft: 16, paddingRight: 12 }}>
       <View
-        className={`w-11 h-11 rounded-xl items-center justify-center mr-3 ${
-          locked ? "bg-gray-100" : toneStyle.bg
-        }`}
+        className="flex-row items-center"
+        style={{
+          paddingVertical: 14,
+          borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+          borderTopColor: HAIRLINE,
+        }}
       >
         <Ionicons
           name={icon}
-          size={20}
-          color={locked ? "#9ca3af" : toneStyle.iconColor}
+          size={19}
+          color={locked ? "#cbd5e1" : "#0f172a"}
+          style={{ width: 24, marginRight: 12 }}
         />
-      </View>
 
-      <View className="flex-1 min-w-0">
-        <View className="flex-row items-center gap-2 mb-0.5">
+        <View className="flex-1 min-w-0">
           <Text
-            className={`text-[15px] font-bold ${
-              locked ? "text-gray-700" : "text-gray-900"
-            }`}
             numberOfLines={1}
+            style={{
+              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontSize: 15,
+              color: locked ? "#64748b" : "#0f172a",
+              letterSpacing: -0.2,
+            }}
           >
             {title}
           </Text>
-          {locked ? (
-            <View className="flex-row items-center gap-1 bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-full">
-              <Ionicons name="lock-closed" size={9} color="#2563eb" />
-              <Text className="text-[10px] font-extrabold text-blue-700 tracking-wide">
-                UPGRADE
-              </Text>
-            </View>
-          ) : configured ? (
-            <View className="flex-row items-center gap-1 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded-full">
-              <View className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <Text className="text-[10px] font-bold text-emerald-700">
-                SET
-              </Text>
-            </View>
-          ) : (
-            <View className="flex-row items-center gap-1 bg-gray-100 border border-gray-200 px-1.5 py-0.5 rounded-full">
-              <View className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-              <Text className="text-[10px] font-bold text-gray-500">
-                EMPTY
-              </Text>
-            </View>
-          )}
+          <Text numberOfLines={1} style={[META_TEXT, { marginTop: 2 }]}>
+            {subtitle}
+          </Text>
         </View>
-        <Text
-          className="text-[12px] text-gray-500 leading-4"
-          numberOfLines={1}
-        >
-          {subtitle}
-        </Text>
+
+        {preview ? <View style={{ marginLeft: 12 }}>{preview}</View> : null}
+
+        {/* Status reads as a value on the right, like a settings row. */}
+        <View className="flex-row items-center" style={{ marginLeft: 12 }}>
+          {locked ? (
+            <>
+              <Ionicons name="lock-closed-outline" size={12} color="#94a3b8" />
+              <Text style={[META_TEXT, { marginLeft: 4 }]}>Upgrade</Text>
+            </>
+          ) : (
+            <>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: configured ? "#059669" : "#cbd5e1",
+                  marginRight: 6,
+                }}
+              />
+              <Text style={[META_TEXT, { color: configured ? "#475569" : "#94a3b8" }]}>
+                {configured ? "Set" : "Not set"}
+              </Text>
+            </>
+          )}
+          <Ionicons name="chevron-forward" size={15} color="#cbd5e1" style={{ marginLeft: 6 }} />
+        </View>
       </View>
-
-      {preview && <View className="ml-3">{preview}</View>}
-
-      <MaterialIcons
-        name="chevron-right"
-        size={22}
-        color="#9ca3af"
-        style={{ marginLeft: 4 }}
-      />
     </Pressable>
   );
 }
@@ -174,8 +189,8 @@ function SectionRow({
  */
 function CompletionRing({
   pct,
-  size = 58,
-  stroke = 6,
+  size = 48,
+  stroke = 3.5,
 }: {
   pct: number;
   size?: number;
@@ -186,7 +201,7 @@ function CompletionRing({
   const circumference = 2 * Math.PI * radius;
   const offset = circumference * (1 - clamped / 100);
   const complete = clamped >= 100;
-  const color = complete ? "#059669" : "#2563eb";
+  const color = complete ? "#059669" : "#0f172a";
 
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center">
@@ -195,7 +210,7 @@ function CompletionRing({
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke="#eef2f7"
+          stroke="rgba(15, 23, 42, 0.08)"
           strokeWidth={stroke}
           fill="none"
         />
@@ -214,11 +229,18 @@ function CompletionRing({
       </Svg>
       <View className="absolute items-center justify-center">
         {complete ? (
-          <Ionicons name="checkmark" size={22} color={color} />
+          <Ionicons name="checkmark" size={18} color={color} />
         ) : (
-          <Text className="text-[14px] font-extrabold" style={{ color }}>
-            {clamped}
-            <Text className="text-[9px] font-bold">%</Text>
+          <Text
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              fontSize: 12,
+              color,
+              letterSpacing: -0.3,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
+            {clamped}%
           </Text>
         )}
       </View>
@@ -248,7 +270,11 @@ export default function ManageStoreScreen() {
   const [showWhyChooseUsModal, setShowWhyChooseUsModal] = useState(false);
   const [paywallFeature, setPaywallFeature] = useState<FeatureKey | null>(null);
 
-  const { storeData, updateVendorSettings, loading } = useVendor();
+  const { storeData, updateVendorSettings } = useVendor();
+  // Local state for the publish toggle. The context's `loading` flag is
+  // global and flips on every vendor refetch, which made this button
+  // spin whenever any section editor saved.
+  const [publishing, setPublishing] = useState(false);
   const { has: hasFeature } = useFeatures();
   const canUseLogo = hasFeature(FEATURES.STORE_LOGO);
   const canUseTypography = hasFeature(FEATURES.TYPOGRAPHY);
@@ -378,12 +404,19 @@ export default function ManageStoreScreen() {
     }
   };
 
-  const handleTogglePublish = () => {
-    if (loading) return;
+  const handleTogglePublish = async () => {
+    if (publishing) return;
     if (Platform.OS === "ios") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
     }
-    updateVendorSettings({ isPublished: !isPublished });
+    setPublishing(true);
+    try {
+      await updateVendorSettings({ isPublished: !isPublished });
+    } catch (e) {
+      console.error("Failed to toggle publish state:", e);
+    } finally {
+      setPublishing(false);
+    }
   };
 
   const handleTabChange = (tab: TabKey) => {
@@ -396,17 +429,32 @@ export default function ManageStoreScreen() {
   return (
     <View className="flex-1 bg-gray-50">
       <ScreenHeader
-        title="Manage Store"
+        title="Manage store"
         right={
           <Pressable
             onPress={openStoreFrontLink}
-            className="flex-row items-center gap-1.5 px-3 h-9 rounded-full bg-blue-50 border border-blue-100"
+            className="flex-row items-center h-9 active:bg-gray-50"
+            style={{
+              paddingLeft: 12,
+              paddingRight: 10,
+              borderRadius: 10,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: "rgba(15, 23, 42, 0.18)",
+              gap: 5,
+            }}
             hitSlop={6}
           >
-            <Ionicons name="eye-outline" size={16} color="#2563eb" />
-            <Text className="text-[13px] font-semibold text-blue-700">
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 13,
+                color: "#0f172a",
+                letterSpacing: -0.1,
+              }}
+            >
               Preview
             </Text>
+            <Ionicons name="open-outline" size={13} color="#64748b" />
           </Pressable>
         }
       />
@@ -415,102 +463,131 @@ export default function ManageStoreScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 140 }}
       >
-        {/* Store identity hero */}
-        <View
-          className="mx-5 mt-4 mb-5 bg-white rounded-3xl border border-gray-100 overflow-hidden"
-          style={{
-            shadowColor: "#0f172a",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 2,
-          }}
-        >
-          <View className="px-5 pt-5 pb-4">
-            <View className="flex-row items-center">
-              {/* Logo */}
-              {logoConfigured ? (
-                <View className="w-14 h-14 rounded-2xl overflow-hidden bg-gray-50 border border-gray-100 mr-3.5">
-                  <AppImage
-                    uri={storeData?.logoUrl ?? null}
-                    style={{ width: "100%", height: "100%" }}
-                  />
-                </View>
-              ) : (
-                <View className="w-14 h-14 rounded-2xl bg-blue-50 border border-blue-100 items-center justify-center mr-3.5">
-                  <Ionicons name="storefront" size={26} color="#2563eb" />
-                </View>
-              )}
-
-              {/* Store name + status */}
-              <View className="flex-1 min-w-0 pr-3">
+        {/* Store identity */}
+        <View className="mx-5 mt-4 mb-5 bg-white overflow-hidden" style={CARD_STYLE}>
+          <View style={{ paddingHorizontal: 20, paddingVertical: 18 }} className="flex-row items-center">
+            {logoConfigured ? (
+              <View
+                className="overflow-hidden"
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 14,
+                  backgroundColor: "#f1f5f9",
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: HAIRLINE,
+                  marginRight: 14,
+                }}
+              >
+                <AppImage
+                  uri={storeData?.logoUrl ?? null}
+                  style={{ width: "100%", height: "100%" }}
+                />
+              </View>
+            ) : (
+              <View
+                className="items-center justify-center"
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 14,
+                  backgroundColor: "#e0ecff",
+                  marginRight: 14,
+                }}
+              >
                 <Text
-                  className="text-[18px] font-extrabold text-gray-900 mb-1"
-                  numberOfLines={1}
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 20,
+                    color: "#1d4ed8",
+                    letterSpacing: -0.3,
+                  }}
                 >
-                  {storeData?.storeName || "My Store"}
+                  {(storeData?.storeName || "M").trim().charAt(0).toUpperCase()}
                 </Text>
-                {isPublished ? (
-                  <View className="flex-row items-center gap-1.5 self-start bg-emerald-50 border border-emerald-100 px-2 py-0.5 rounded-full">
-                    <View className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <Text className="text-[10px] font-bold text-emerald-700 tracking-wider">
-                      LIVE
-                    </Text>
-                  </View>
-                ) : (
-                  <View className="flex-row items-center gap-1.5 self-start bg-gray-100 border border-gray-200 px-2 py-0.5 rounded-full">
-                    <View className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-                    <Text className="text-[10px] font-bold text-gray-600 tracking-wider">
-                      OFFLINE
-                    </Text>
-                  </View>
-                )}
               </View>
+            )}
 
-              {/* Setup completion */}
-              <View className="items-center">
-                <CompletionRing pct={completionPct} />
-                <Text className="text-[10px] font-bold text-gray-400 tracking-wide mt-1">
-                  {totalDone}/{totalItems} SET
+            <View className="flex-1 min-w-0" style={{ paddingRight: 12 }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: 18,
+                  color: "#0f172a",
+                  letterSpacing: -0.4,
+                }}
+              >
+                {storeData?.storeName || "My Store"}
+              </Text>
+              <View className="flex-row items-center" style={{ marginTop: 4 }}>
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: isPublished ? "#059669" : "#cbd5e1",
+                    marginRight: 6,
+                  }}
+                />
+                <Text style={[META_TEXT, { color: "#475569" }]}>
+                  {isPublished ? "Live" : "Offline"}
                 </Text>
               </View>
+            </View>
+
+            <View className="items-center">
+              <CompletionRing pct={completionPct} />
+              <Text style={[META_TEXT, { marginTop: 4, fontVariant: ["tabular-nums"] }]}>
+                {totalDone}/{totalItems} set
+              </Text>
             </View>
           </View>
 
           {/* URL row */}
-          <View className="flex-row items-center bg-gray-50 border-t border-gray-100 px-5 py-3">
-            <Ionicons
-              name="globe-outline"
-              size={16}
-              color="#6b7280"
-              style={{ marginRight: 8 }}
-            />
+          <View
+            className="flex-row items-center"
+            style={{
+              paddingLeft: 20,
+              paddingRight: 8,
+              paddingVertical: 8,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: HAIRLINE,
+            }}
+          >
             <Text
-              className="flex-1 text-[13px] text-gray-700 font-medium"
               numberOfLines={1}
+              ellipsizeMode="middle"
+              style={{
+                flex: 1,
+                fontFamily: "PlusJakartaSans_500Medium",
+                fontSize: 13,
+                color: "#475569",
+                letterSpacing: -0.1,
+              }}
             >
               {storeUrl}
             </Text>
             <Pressable
               onPress={handleCopyLink}
-              className="w-8 h-8 items-center justify-center rounded-full active:bg-gray-200 ml-1"
+              className="w-9 h-9 items-center justify-center rounded-full active:bg-gray-100"
               hitSlop={6}
             >
-              <Ionicons name="copy-outline" size={16} color="#374151" />
+              <Ionicons name="copy-outline" size={16} color="#0f172a" />
             </Pressable>
             <Pressable
               onPress={openStoreFrontLink}
-              className="w-8 h-8 items-center justify-center rounded-full active:bg-gray-200"
+              className="w-9 h-9 items-center justify-center rounded-full active:bg-gray-100"
               hitSlop={6}
             >
-              <Ionicons name="open-outline" size={16} color="#374151" />
+              <Ionicons name="open-outline" size={16} color="#0f172a" />
             </Pressable>
           </View>
         </View>
 
         {/* Tab pills */}
         <View className="px-5 mb-4">
-          <View className="flex-row bg-gray-100 rounded-2xl p-1">
+          <View className="flex-row p-1" style={{ backgroundColor: "#eef2f6", borderRadius: 14 }}>
             {(
               [
                 {
@@ -532,10 +609,11 @@ export default function ManageStoreScreen() {
                 <Pressable
                   key={tab.key}
                   onPress={() => handleTabChange(tab.key)}
-                  className={`flex-1 flex-row items-center justify-center gap-2 h-10 rounded-xl ${
+                  className={`flex-1 flex-row items-center justify-center gap-2 h-10 ${
                     isActive ? "bg-white" : ""
                   }`}
-                  style={
+                  style={[
+                    { borderRadius: 11 },
                     isActive
                       ? {
                           shadowColor: "#0f172a",
@@ -544,20 +622,21 @@ export default function ManageStoreScreen() {
                           shadowRadius: 3,
                           elevation: 1,
                         }
-                      : undefined
-                  }
+                      : null,
+                  ]}
                 >
                   <Text
-                    className={`text-[14px] font-bold ${
-                      isActive ? "text-gray-900" : "text-gray-500"
-                    }`}
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontSize: 14,
+                      color: isActive ? "#0f172a" : "#64748b",
+                      letterSpacing: -0.2,
+                    }}
                   >
                     {tab.label}
                   </Text>
                   <Text
-                    className={`text-[11px] font-bold ${
-                      isActive ? "text-blue-600" : "text-gray-400"
-                    }`}
+                    style={[META_TEXT, { color: isActive ? "#64748b" : "#94a3b8", fontVariant: ["tabular-nums"] }]}
                   >
                     {tab.count}/{tab.total}
                   </Text>
@@ -571,11 +650,11 @@ export default function ManageStoreScreen() {
         <View className="px-5">
           {activeTab === "sections" ? (
             <>
-              <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-3 px-1">
-                Storefront Content
-              </Text>
+              <SectionTitle>Storefront content</SectionTitle>
+              <View className="bg-white overflow-hidden" style={CARD_STYLE}>
 
               <SectionRow
+                first
                 icon="image-outline"
                 title="Hero Section"
                 subtitle="The first thing every visitor sees"
@@ -606,11 +685,12 @@ export default function ManageStoreScreen() {
                   Vendors on basic templates can still set these; the
                   data is ignored until they switch to a richer
                   template. */}
-              <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mt-6 mb-3 px-1">
-                Advanced Content
-              </Text>
+              </View>
+              <SectionTitle top>Advanced content</SectionTitle>
+              <View className="bg-white overflow-hidden" style={CARD_STYLE}>
 
               <SectionRow
+                first
                 icon="chatbubble-ellipses-outline"
                 title="Customer Reviews"
                 subtitle={
@@ -709,14 +789,15 @@ export default function ManageStoreScreen() {
                   setShowWhyChooseUsModal(true);
                 }}
               />
+              </View>
             </>
           ) : (
             <>
-              <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-3 px-1">
-                Brand & Theme
-              </Text>
+              <SectionTitle>Brand and theme</SectionTitle>
+              <View className="bg-white overflow-hidden" style={CARD_STYLE}>
 
               <SectionRow
+                first
                 icon="color-palette-outline"
                 title="Theme & Layout"
                 subtitle="Choose how your storefront looks"
@@ -818,6 +899,7 @@ export default function ManageStoreScreen() {
                 }
                 onPress={() => setShowBrandAssetsModal(true)}
               />
+              </View>
             </>
           )}
         </View>
@@ -841,9 +923,9 @@ export default function ManageStoreScreen() {
               size={14}
               color={completionPct >= 100 ? "#059669" : "#9ca3af"}
             />
-            <Text className="text-[12px] text-gray-500">
+            <Text style={META_TEXT}>
               {completionPct >= 100
-                ? "Everything's set — you're ready to go live."
+                ? "Everything is set. You are ready to go live."
                 : "You can publish now and keep refining later."}
             </Text>
           </View>
@@ -851,36 +933,31 @@ export default function ManageStoreScreen() {
 
         <Pressable
           onPress={handleTogglePublish}
-          disabled={loading}
-          className={`rounded-2xl h-14 flex-row items-center justify-center ${
-            loading
-              ? "bg-blue-300"
-              : isPublished
-              ? "bg-gray-900"
-              : "bg-blue-600"
+          disabled={publishing}
+          className={`flex-row items-center justify-center ${
+            publishing ? "opacity-70" : "active:opacity-85"
           }`}
           style={{
-            shadowColor: isPublished ? "#0f172a" : "#2563eb",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.25,
-            shadowRadius: 8,
-            elevation: 4,
+            height: 52,
+            borderRadius: 14,
+            // Solid fills only: a filled dark button for the quieter
+            // action, brand blue for publish. Outlined read as a label.
+            backgroundColor: isPublished ? "#0f172a" : "#2563eb",
           }}
         >
-          {loading ? (
-            <ActivityIndicator color="white" />
+          {publishing ? (
+            <ActivityIndicator color="#ffffff" />
           ) : (
-            <>
-              <Ionicons
-                name={isPublished ? "pause-circle-outline" : "rocket-outline"}
-                size={18}
-                color="white"
-                style={{ marginRight: 8 }}
-              />
-              <Text className="text-white font-bold text-[15px]">
-                {isPublished ? "Take Store Offline" : "Publish My Store"}
-              </Text>
-            </>
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 15,
+                color: "#ffffff",
+                letterSpacing: -0.2,
+              }}
+            >
+              {isPublished ? "Take store offline" : "Publish store"}
+            </Text>
           )}
         </Pressable>
       </View>

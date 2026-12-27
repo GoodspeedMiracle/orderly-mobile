@@ -12,7 +12,6 @@ import {
   Pressable,
   StyleSheet,
 } from 'react-native';
-import LinearGradient from 'react-native-linear-gradient';
 import { AppToast } from '../components/AppToast';
 import {
   RangeKey,
@@ -41,8 +40,7 @@ import { StoreSetupModal, type SetupStepId } from '../components/StoreSetupModal
 import { setupProgressPct } from '../lib/setupProgress';
 import { CustomDateRangeModal } from '../components/CustomDateRangeModal';
 import { DurationPickerModal } from '../components/DurationPickerModal';
-import { Ionicons, Feather, MaterialIcons, Octicons } from '@expo/vector-icons';
-import Svg, { Defs, Rect, RadialGradient, Stop } from 'react-native-svg';
+import { Ionicons, Feather } from '@expo/vector-icons';
 import Modal from 'react-native-modal';
 import * as Haptics from 'expo-haptics';
 
@@ -51,7 +49,6 @@ import { useOrders } from '../hooks/useOrders';
 import { useProducts } from '../hooks/useProducts';
 import { useStorePerformance } from '../hooks/useStorePerformance';
 import { AppImage } from '../components/AppImage';
-import { TrendBadge } from '../components/TrendBadge';
 import PromoCardCarousel from '../components/PromoCardCarousel';
 import InsightsCarousel from '../components/InsightsCarousel';
 import OrderMilestoneCelebration from '../components/OrderMilestoneCelebration';
@@ -67,141 +64,47 @@ type ScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 const HOURGLASS = require('../../assets/hourglass.png');
 
-// Decorative texture sitting behind the Store Overview card. Renders a
-// faded brick-tiled lattice of commerce icons (cart, tag, storefront,
-// box, receipt) at ~6% opacity — same idea as WhatsApp's chat
-// background but themed for retail. A soft brand-blue radial wash from
-// the top-right corner adds depth without competing with the headline
-// revenue number above.
-//
-// react-native-svg does NOT reliably honour `width="100%"`/`height="100%"`
-// on the root <Svg> when the parent uses absolute positioning — it
-// silently collapses to 0×0 and the gradient vanishes. We measure the
-// wrapper and pass numeric dimensions through.
-const BACKDROP_ICONS: Array<keyof typeof Ionicons.glyphMap> = [
-  'cart-outline',
-  'pricetag-outline',
-  'storefront-outline',
-  'cube-outline',
-  'receipt-outline',
-  'gift-outline',
-  'bag-handle-outline',
-  'wallet-outline',
-  'card-outline',
-  'cash-outline',
-  'basket-outline',
-  'barcode-outline',
-];
-const BACKDROP_ROTATIONS = [-14, 9, -6, 16, -3, 11, -10, 4, -18, 7, -2, 13];
-// Per-cell size jitter (deterministic) so the denser tiling still reads
-// as a natural scatter — without it, the smaller icons + tighter grid
-// look like graph paper.
-const BACKDROP_SIZE_JITTER = [0, 2, -2, 1, -1, 3, -3, 2];
+// Shared chrome for every white card on the dashboard: one radius, one
+// hairline border, one barely-there shadow. Keeping these identical is
+// what makes the stack read as a single system rather than a pile of
+// individually styled boxes.
+const CARD_RADIUS = 20;
+const CARD_STYLE = {
+  borderRadius: CARD_RADIUS,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: 'rgba(15, 23, 42, 0.10)',
+  shadowColor: '#0f172a',
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.03,
+  shadowRadius: 8,
+  elevation: 1,
+} as const;
 
-function StoreOverviewBackdrop() {
-  const [size, setSize] = useState({ w: 0, h: 0 });
-
-  const icons = useMemo(() => {
-    if (size.w === 0 || size.h === 0) return [];
-    // Brick layout — every other row is offset by half a cell so the
-    // tiling reads as a deliberate pattern instead of a stiff grid.
-    const cellW =90;
-    const cellH = 32;
-    const baseSize = 30;
-    const cols = Math.ceil(size.w / cellW) + 1;
-    const rows = Math.ceil(size.h / cellH) + 1;
-    const out: Array<{
-      key: string;
-      x: number;
-      y: number;
-      icon: keyof typeof Ionicons.glyphMap;
-      rotate: number;
-      size: number;
-    }> = [];
-    for (let r = 0; r < rows; r++) {
-      const rowOffset = r % 2 === 0 ? 0 : cellW / 2;
-      for (let c = 0; c < cols; c++) {
-        const idx = r * cols + c;
-        const jitter = BACKDROP_SIZE_JITTER[idx % BACKDROP_SIZE_JITTER.length];
-        out.push({
-          key: `${r}-${c}`,
-          // Negative bleed so the edge icons clip cleanly into the
-          // rounded card border instead of stopping flush with it.
-          x: c * cellW + rowOffset - 10,
-          y: r * cellH - 10,
-          icon: BACKDROP_ICONS[idx % BACKDROP_ICONS.length],
-          rotate: BACKDROP_ROTATIONS[idx % BACKDROP_ROTATIONS.length],
-          size: baseSize + jitter,
-        });
-      }
-    }
-    return out;
-  }, [size.w, size.h]);
-
+// Quiet sentence-case section title. Replaces the uppercase eyebrow +
+// coloured accent bar everywhere so every card header is set the same.
+function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
-    <View
-      pointerEvents="none"
-      onLayout={(e) =>
-        setSize({
-          w: e.nativeEvent.layout.width,
-          h: e.nativeEvent.layout.height,
-        })
-      }
+    <Text
       style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        borderRadius: 16,
-        overflow: 'hidden',
+        fontFamily: 'PlusJakartaSans_600SemiBold',
+        fontSize: 13,
+        color: '#64748b',
+        letterSpacing: -0.1,
       }}
     >
-      {size.w > 0 && size.h > 0 && (
-        <>
-          {/* Soft brand-blue wash anchored to the top-right corner. */}
-          <Svg
-            width={size.w}
-            height={size.h}
-            style={{ position: 'absolute', top: 0, left: 0 }}
-          >
-            <Defs>
-              {/* <RadialGradient
-                id="storeOverviewGlow"
-                cx={size.w}
-                cy={0}
-                rx={size.w * 0.7}
-                ry={size.h * 0.9}
-                fx={size.w}
-                fy={0}
-                gradientUnits="userSpaceOnUse"
-              >
-                <Stop offset="0%" stopColor="#2563eb" stopOpacity={0.1} />
-                <Stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
-              </RadialGradient> */}
-            </Defs>
-            <Rect width={size.w} height={size.h} fill="url(#storeOverviewGlow)" />
-          </Svg>
-
-          {/* Faded commerce icons — the WhatsApp-style texture. */}
-          {icons.map((it) => (
-            <View
-              key={it.key}
-              style={{
-                position: 'absolute',
-                left: it.x,
-                top: it.y,
-                transform: [{ rotate: `${it.rotate}deg` }],
-              }}
-            >
-              <Ionicons name={it.icon} size={it.size} color="rgba(15, 23, 42, 0.05)" />
-            </View>
-          ))}
-        </>
-      )}
-    </View>
+      {children}
+    </Text>
   );
 }
+
+// Secondary header text on the right of a section title ("This month",
+// "See all"). Same size as the title, lighter weight and colour.
+const SECTION_META_STYLE = {
+  fontFamily: 'PlusJakartaSans_500Medium',
+  fontSize: 12,
+  color: '#94a3b8',
+  letterSpacing: -0.1,
+} as const;
 
 // How long to suppress a *focus-triggered* storefront refetch after the last
 // one. Bounces between tabs (Home⇄Orders⇄Home) within this window reuse the
@@ -762,184 +665,204 @@ export default function Home() {
           </>
         )}
 
-        {/* Greeting + store identity */}
+        {/* Greeting + store identity. One flat surface: the logo's azure hue, deepened: no
+            gradient, no glow, no glass pills. Hierarchy comes from type
+            size and opacity alone, which is what makes it read as a
+            serious product rather than a promo tile. */}
         <View
           className="mx-4 mt-3 mb-3"
           style={{
-            borderRadius: 20,
-            backgroundColor: '#143b8f',
-            shadowColor: '#1c59ca',
-            shadowOffset: { width: 0, height: 10 },
-            shadowOpacity: 0.28,
-            shadowRadius: 20,
-            elevation: 6,
+            borderRadius: CARD_RADIUS,
+            backgroundColor: '#0957a5',
+            paddingHorizontal: 20,
+            paddingTop: 18,
+            paddingBottom: 20,
+            shadowColor: '#0f172a',
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.10,
+            shadowRadius: 10,
+            elevation: 2,
           }}
         >
-          {/* Real diagonal gradient as an absolute-fill background; the
-              padded content view below drives the height. Deep brand-blue
-              → indigo reads richer than a flat fill, and never clips. */}
-          <View style={{ borderRadius: 20, overflow: 'hidden' }}>
-            <LinearGradient
-              colors={['#2f6ae0', '#1f56c4', '#143b8f']}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={StyleSheet.absoluteFill}
-            />
-            {/* One legitimate premium detail: a hairline of light on the
-                top rim so the surface reads as lit from above. */}
-            <View
-              pointerEvents="none"
-              style={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 1,
-                backgroundColor: 'rgba(255, 255, 255, 0.18)',
-              }}
-            />
-            <View style={{ padding: 16 }}>
-          <View className="flex-row items-baseline gap-1.5 mb-3">
+          <View className="flex-row items-center justify-between">
             <Text
-              className="text-[10px] font-extrabold uppercase tracking-[1.6px] text-blue-200/90"
+              style={{
+                fontFamily: 'PlusJakartaSans_500Medium',
+                fontSize: 13,
+                color: 'rgba(255, 255, 255, 0.82)',
+                letterSpacing: -0.1,
+              }}
             >
-              {greeting} 👋
+              {greeting}
             </Text>
-            {/* {firstName ? (
+            <TouchableOpacity
+              activeOpacity={0.6}
+              onPress={handleShareStore}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="flex-row items-center"
+              style={{
+                paddingLeft: 10,
+                paddingRight: 8,
+                paddingVertical: 6,
+                borderRadius: 8,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: 'rgba(255, 255, 255, 0.45)',
+                gap: 5,
+              }}
+            >
               <Text
-                className="text-[12px] text-white"
-                style={{ fontFamily: 'PlusJakartaSans_700Bold' }}
-                numberOfLines={1}
+                style={{
+                  fontFamily: 'PlusJakartaSans_600SemiBold',
+                  fontSize: 12,
+                  color: '#ffffff',
+                  letterSpacing: -0.1,
+                }}
               >
-                · {firstName} 👋
+                Share
               </Text>
-            ) : (
-              <Text className="text-[12px]">👋</Text>
-            )} */}
+              <Feather name="arrow-up-right" size={13} color="#ffffff" />
+            </TouchableOpacity>
+          </View>
+
+          <View className="flex-row items-center" style={{ marginTop: 18 }}>
+            {/* Store mark: the real logo when one is set, otherwise a
+                monogram. A generic storefront glyph says "template";
+                the vendor's own initial says "this is my brand". */}
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                borderRadius: 12,
+                overflow: 'hidden',
+                backgroundColor: 'rgba(255, 255, 255, 0.18)',
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: 'rgba(255, 255, 255, 0.35)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 14,
+              }}
+            >
+              {storeData?.logoUrl ? (
+                <AppImage uri={storeData.logoUrl} style={{ width: 44, height: 44 }} />
+              ) : (
+                <Text
+                  style={{
+                    fontFamily: 'PlusJakartaSans_700Bold',
+                    fontSize: 18,
+                    color: '#ffffff',
+                    letterSpacing: -0.3,
+                  }}
+                >
+                  {(storeData?.storeName || 'M').trim().charAt(0).toUpperCase()}
+                </Text>
+              )}
+            </View>
+
+            <View className="flex-1 min-w-0">
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: 'PlusJakartaSans_700Bold',
+                  fontSize: 20,
+                  lineHeight: 26,
+                  letterSpacing: -0.5,
+                  color: '#ffffff',
+                }}
+              >
+                {storeData?.storeName || 'My Store'}
+              </Text>
+
+              {/* Status + address on one quiet line. Tapping the address
+                  copies the full URL. */}
+              <Pressable
+                onPress={() => {
+                  if (!storeData?.slugUrl) return;
+                  const url = `https://${storeData.slugUrl}.orderlystores.com`;
+                  Clipboard.setString(url);
+                  if (Platform.OS === 'ios') {
+                    Haptics.notificationAsync(
+                      Haptics.NotificationFeedbackType.Success
+                    ).catch(() => {});
+                  }
+                  // Re-set with a fresh object even if the same URL,
+                  // so a rapid second tap re-triggers the animation.
+                  setCopyToast({ url: `${storeData.slugUrl}.orderlystores.com` });
+                }}
+                hitSlop={8}
+                className="flex-row items-center min-w-0 active:opacity-60"
+                style={{ marginTop: 4 }}
+              >
+                {storeData?.slugUrl ? (
+                  <>
+                    <View
+                      style={{
+                        width: 6,
+                        height: 6,
+                        borderRadius: 3,
+                        backgroundColor: '#6ee7b7',
+                        marginRight: 6,
+                      }}
+                    />
+                    <Text
+                      style={{
+                        fontFamily: 'PlusJakartaSans_600SemiBold',
+                        fontSize: 12,
+                        color: '#ffffff',
+                        letterSpacing: -0.1,
+                      }}
+                    >
+                      Live
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        color: 'rgba(255, 255, 255, 0.55)',
+                        marginHorizontal: 7,
+                      }}
+                    >
+                      ·
+                    </Text>
+                  </>
+                ) : null}
+                {/* flexShrink:1 + minWidth:0 let a long slug truncate.
+                    RN Text defaults to flexShrink 0, so without this the
+                    text keeps its intrinsic width and overflows the card. */}
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="middle"
+                  style={{
+                    flexShrink: 1,
+                    minWidth: 0,
+                    fontFamily: 'PlusJakartaSans_500Medium',
+                    fontSize: 12,
+                    color: 'rgba(255, 255, 255, 0.84)',
+                    letterSpacing: -0.1,
+                  }}
+                >
+                  {storeData?.slugUrl
+                    ? `${storeData.slugUrl}.orderlystores.com`
+                    : 'Set up your store address'}
+                </Text>
+                {storeData?.slugUrl ? (
+                  <Feather
+                    name="copy"
+                    size={11}
+                    color="rgba(255, 255, 255, 0.75)"
+                    style={{ marginLeft: 6, flexShrink: 0 }}
+                  />
+                ) : null}
+              </Pressable>
+            </View>
           </View>
 
           {isOwnerView && checklistItems.length > 0 && progressPercentage < 100 && (
-            <View className="mb-4">
+            <View style={{ marginTop: 18 }}>
               <StoreSetupProgress
                 progress={progressPercentage}
                 onContinue={openSetupModal}
               />
             </View>
           )}
-
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center gap-3 flex-1">
-             
-              <View
-                className="w-12 h-12 rounded-2xl items-center justify-center border"
-                style={{
-                  backgroundColor: 'rgba(96, 165, 250, 0.22)',
-                  borderColor: 'rgba(147, 197, 253, 0.35)',
-                }}
-              >
-                <Ionicons name="storefront" size={22} color="#ffffff" />
-              </View>
-              <View className="flex-1">
-                <Text
-                  className="text-[17px] text-white leading-tight"
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: 'PlusJakartaSans_700Bold',
-                    letterSpacing: -0.3,
-                  }}
-                >
-                  {storeData?.storeName || 'My Store'}
-                </Text>
-                <View className="flex-row items-center gap-1.5 mt-1.5 min-w-0">
-                  {/* Live pill — glass treatment with emerald tint so it
-                      reads as a status badge belonging to the card, not
-                      a sticker pasted over the dark surface. Reassures
-                      new vendors their website really is public. */}
-                  {storeData?.slugUrl ? (
-                    <View
-                      className="flex-row items-center gap-1 px-2 py-0.5 rounded-full border flex-shrink-0"
-                      style={{
-                        backgroundColor: 'rgba(52, 211, 153, 0.18)',
-                        borderColor: 'rgba(110, 231, 183, 0.35)',
-                      }}
-                    >
-                      <View
-                        className="w-1.5 h-1.5 rounded-full"
-                        style={{
-                          backgroundColor: '#34d399',
-                          shadowColor: '#34d399',
-                          shadowOffset: { width: 0, height: 0 },
-                          shadowOpacity: 0.8,
-                          shadowRadius: 3,
-                        }}
-                      />
-                      <Text className="text-[9.5px] text-emerald-50 font-extrabold uppercase tracking-wide">
-                        Live
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {/* URL pill — neutral glass so it reads as the secondary
-                      bit of metadata, not as a competing accent. Tap copies
-                      the full URL so the vendor can paste it anywhere. */}
-                  <Pressable
-                    onPress={() => {
-                      if (!storeData?.slugUrl) return;
-                      const url = `https://${storeData.slugUrl}.orderlystores.com`;
-                      Clipboard.setString(url);
-                      if (Platform.OS === 'ios') {
-                        Haptics.notificationAsync(
-                          Haptics.NotificationFeedbackType.Success
-                        ).catch(() => {});
-                      }
-                      // Re-set with a fresh object even if the same URL,
-                      // so a rapid second tap re-triggers the animation.
-                      setCopyToast({ url: `${storeData.slugUrl}.orderlystores.com` });
-                    }}
-                    hitSlop={8}
-                    className="flex-row items-center gap-1 px-2 py-0.5 rounded-full border flex-shrink min-w-0 active:opacity-70"
-                    style={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.10)',
-                      borderColor: 'rgba(255, 255, 255, 0.15)',
-                    }}
-                  >
-                    <Ionicons name="globe-outline" size={9} color="#bfdbfe" style={{ flexShrink: 0 }} />
-                    {/* flexShrink:1 + minWidth:0 are what let a long slug
-                        truncate inside the pill. RN Text defaults to
-                        flexShrink 0, so without this the text keeps its
-                        intrinsic width and pushes the pill off the card. */}
-                    <Text
-                      className="text-[10.5px] text-blue-50 font-semibold"
-                      numberOfLines={1}
-                      ellipsizeMode="tail"
-                      style={{ flexShrink: 1, minWidth: 0 }}
-                    >
-                      {storeData?.slugUrl
-                        ? `${storeData.slugUrl}.orderlystores.com`
-                        : 'store'}
-                    </Text>
-                    <Ionicons name="copy-outline" size={9} color="#bfdbfe" style={{ flexShrink: 0 }} />
-                  </Pressable>
-                </View>
-              </View>
-            </View>
-
-            {/* Glass share button — sits inside the card's visual language
-                instead of fighting it like the old white circle did. */}
-            <TouchableOpacity
-              className="w-10 h-10 rounded-full items-center justify-center border flex-shrink-0 ml-2"
-              activeOpacity={0.7}
-              onPress={handleShareStore}
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.14)',
-                borderColor: 'rgba(255, 255, 255, 0.22)',
-              }}
-            >
-              <Ionicons name="share-social-outline" size={18} color="#ffffff" />
-            </TouchableOpacity>
-          </View>
-            </View>
-          </View>
         </View>
 
         {/* Admin-managed auto-swipe promo strip. Renders nothing
@@ -1158,254 +1081,279 @@ export default function Home() {
         {/* Store overview — only shown for users who can read analytics.
             Staff without analytics.view would 403 the underlying
             performance endpoint, leaving every tile blank. */}
-        {canViewAnalytics && (
-        <View
-          className="mx-4 mb-2 px-4 pt-4 pb-3.5 bg-white rounded-2xl border border-gray-100"
-          style={{
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 2,
-          }}
-        >
-          {/* Subtle background texture — a faint dot grid plus a barely
-              perceptible blue radial wash in the top-right corner. Lives
-              inside its own clipped layer so it follows the card's
-              rounded corners without affecting the outer shadow. The
-              `pointerEvents="none"` keeps taps falling through to the
-              real controls above. We measure the wrapper with `onLayout`
-              and feed numeric dimensions to <Svg> — react-native-svg
-              silently collapses to 0×0 when both width/height are
-              percentages and the parent isn't a flex/measured root, so
-              the texture wouldn't render at all without this. */}
-          <StoreOverviewBackdrop />
+        {canViewAnalytics && (() => {
+          // Headline revenue split into whole naira + kobo so the decimals
+          // can sit smaller and lighter, the way premium finance UIs set
+          // money: the eye lands on the figure that matters.
+          const revenueText = formatNaira(performanceData?.sales?.totalRevenue);
+          const dot = revenueText.lastIndexOf('.');
+          const revenueWhole = dot === -1 ? revenueText : revenueText.slice(0, dot);
+          const revenueMinor = dot === -1 ? '' : revenueText.slice(dot);
+          const trendUp = revenueTrend?.direction === 'up';
+          const trendPct = revenueTrend
+            ? Number.isInteger(revenueTrend.percent)
+              ? `${revenueTrend.percent}%`
+              : `${revenueTrend.percent.toFixed(1)}%`
+            : '';
 
-          <View className="flex-row items-center justify-between mb-3">
-            {/* Eyebrow with a tiny brand accent bar — gives the section
-                title a clear anchor instead of floating in space. */}
-            <View className="flex-row items-center gap-2">
-              <View
-                style={{
-                  width: 3,
-                  height: 12,
-                  borderRadius: 2,
-                  // backgroundColor: '#2563eb',
-                }}
-              />
-              <Text className="text-[11px] font-extrabold text-gray-500 uppercase tracking-[1.2px]">
-                Store Overview
-              </Text>
-            </View>
-            <TouchableOpacity
-              className="flex-row items-center gap-1.5 bg-white border border-gray-100 pl-3 pr-2.5 py-1.5 rounded-full"
-              activeOpacity={0.7}
-              onPress={() => setDurationModalVisible(true)}
+          const metrics: Array<{
+            key: string;
+            label: string;
+            value: number;
+            locked: boolean;
+            onPress?: () => void;
+          }> = [
+            {
+              key: 'visits',
+              label: 'Visits',
+              value: totalVisits,
+              locked: !canUseVisits,
+              // Only attach a tap handler when the feature is gated —
+              // unlocked metrics are read-only stats, not buttons.
+              onPress: !canUseVisits
+                ? () => {
+                    tap();
+                    setPaywallFeature(FEATURES.ANALYTICS_VISITS);
+                  }
+                : undefined,
+            },
+            { key: 'stocks', label: 'Stocks', value: totalProductCount, locked: false },
+            { key: 'orders', label: 'Orders', value: totalOrderCount, locked: false },
+          ];
+
+          return (
+            <View
+              className="mx-4 mb-2 bg-white"
               style={{
-                shadowColor: '#0f172a',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.06,
-                shadowRadius: 6,
-                elevation: 2,
-              }}
-            >
-              <Text
-                className="text-[12px] text-gray-900 font-semibold"
-                style={{ letterSpacing: -0.1 }}
-              >
-                {durationLabel}
-              </Text>
-              <View className="w-4 h-4 rounded-full bg-gray-100 items-center justify-center">
-                <Feather name="chevron-down" size={10} color="#475569" />
-              </View>
-            </TouchableOpacity>
-          </View>
-
-          <View className="items-center mt-1">
-            <Text className="text-[10px] font-extrabold text-gray-400 uppercase tracking-[1.2px] mb-0.5">
-              Revenue
-            </Text>
-            <Text
-              className="text-gray-900"
-              style={{
-                fontFamily: 'PlusJakartaSans_700Bold',
-                fontSize: 30,
-                letterSpacing: -1.0,
-                lineHeight: 36,
-              }}
-            >
-              {formatNaira(performanceData?.sales?.totalRevenue)}
-            </Text>
-          </View>
-
-          {revenueTrend && revenueTrend.direction !== 'flat' ? (
-            <View className="flex-row justify-center mt-2 mb-3">
-              <TrendBadge trend={revenueTrend} label={revenueTrend.label ?? undefined} />
-            </View>
-          ) : (
-            <View className="mb-3 mt-2" />
-          )}
-
-          {/* Hairline divider between the headline revenue and the
-              breakdown tiles — visually signals "summary above,
-              breakdown below" without adding a heavy section break. */}
-          {/* <View
-            style={{
-              height: 1,
-              backgroundColor: 'rgba(15, 23, 42, 0.06)',
-              marginBottom: 11,
-              marginHorizontal: -4,
-            }}
-          /> */}
-
-          <View className="flex-row justify-between gap-2 mt-3">
-            {(
-              [
-                {
-                  icon: (
-                    <MaterialIcons name="storefront" size={16} color={canUseVisits ? '#2563eb' : '#9ca3af'} />
-                  ),
-                  tint: canUseVisits ? '#dbeafe' : '#f3f4f6',
-                  value: totalVisits,
-                  label: 'Visits',
-                  locked: !canUseVisits,
-                  // Only attach a tap handler when the feature is gated —
-                  // unlocked tiles are read-only stats, not buttons.
-                  onPress: !canUseVisits
-                    ? () => {
-                        tap();
-                        setPaywallFeature(FEATURES.ANALYTICS_VISITS);
-                      }
-                    : (undefined as (() => void) | undefined),
-                },
-                {
-                  icon: <Octicons name="stack" size={16} color="#7c3aed" />,
-                  tint: '#ede9fe',
-                  value: totalProductCount,
-                  label: 'Stocks',
-                  locked: false,
-                  onPress: undefined as (() => void) | undefined,
-                },
-                {
-                  icon: (
-                    <Ionicons name="cart-outline" size={16} color="#059669" />
-                  ),
-                  tint: '#d1fae5',
-                  value: totalOrderCount,
-                  label: 'Orders',
-                  locked: false,
-                  onPress: undefined as (() => void) | undefined,
-                },
-              ]
-            ).map((m) => {
-              const inner = (
-                <>
-                  <View
-                    className="w-8 h-8 rounded-full items-center justify-center mb-1 relative"
-                    style={{ backgroundColor: m.tint }}
-                  >
-                    {m.icon}
-                    {m.locked && (
-                      <View
-                        className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-white items-center justify-center"
-                        style={{
-                          shadowColor: '#0f172a',
-                          shadowOffset: { width: 0, height: 1 },
-                          shadowOpacity: 0.12,
-                          shadowRadius: 2,
-                          elevation: 2,
-                        }}
-                      >
-                        <Ionicons name="lock-closed" size={8} color="#6b7280" />
-                      </View>
-                    )}
-                  </View>
-                  {m.locked ? (
-                    <View className="bg-blue-50 border border-blue-100 px-1.5 py-0.5 rounded-full mb-0.5">
-                      <Text className="text-[9px] font-extrabold text-blue-700 uppercase tracking-wide">
-                        Upgrade
-                      </Text>
-                    </View>
-                  ) : (
-                    <Text
-                      className="text-gray-900 mb-0.5"
-                      style={{
-                        fontFamily: 'PlusJakartaSans_700Bold',
-                        fontSize: 16,
-                        letterSpacing: -0.3,
-                      }}
-                    >
-                      {m.value}
-                    </Text>
-                  )}
-                  <Text className="text-[10px] text-gray-500 font-extrabold uppercase tracking-wide">
-                    {m.label}
-                  </Text>
-                </>
-              );
-
-              // Polished tile container — white surface + thin border +
-              // micro shadow so the breakdown tiles sit forward from the
-              // card instead of melting into a gray plate.
-              const tileStyle = {
+                borderRadius: 20,
+                paddingHorizontal: 20,
+                paddingTop: 18,
+                paddingBottom: 4,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: 'rgba(15, 23, 42, 0.10)',
                 shadowColor: '#0f172a',
                 shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.04,
-                shadowRadius: 4,
+                shadowOpacity: 0.03,
+                shadowRadius: 8,
                 elevation: 1,
-              } as const;
-              const tileClass =
-                'flex-1 bg-white border border-gray-100 rounded-2xl py-2.5 items-center';
-
-              if (m.onPress) {
-                return (
-                  <TouchableOpacity
-                    key={m.label}
-                    onPress={m.onPress}
-                    activeOpacity={0.7}
-                    className={tileClass}
-                    style={tileStyle}
+              }}
+            >
+              {/* Header — quiet sentence-case title, period control reads
+                  as text rather than a floating button. */}
+              <View className="flex-row items-center justify-between">
+                <Text
+                  style={{
+                    fontFamily: 'PlusJakartaSans_600SemiBold',
+                    fontSize: 13,
+                    color: '#64748b',
+                    letterSpacing: -0.1,
+                  }}
+                >
+                  Store overview
+                </Text>
+                <TouchableOpacity
+                  className="flex-row items-center"
+                  activeOpacity={0.6}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  onPress={() => setDurationModalVisible(true)}
+                  style={{
+                    paddingLeft: 10,
+                    paddingRight: 6,
+                    paddingVertical: 5,
+                    borderRadius: 8,
+                    backgroundColor: '#f1f5f9',
+                    gap: 2,
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontFamily: 'PlusJakartaSans_600SemiBold',
+                      fontSize: 12,
+                      color: '#0f172a',
+                      letterSpacing: -0.1,
+                    }}
                   >
-                    {inner}
-                  </TouchableOpacity>
-                );
-              }
+                    {durationLabel}
+                  </Text>
+                  <Feather name="chevron-down" size={13} color="#64748b" />
+                </TouchableOpacity>
+              </View>
 
-              return (
-                <View key={m.label} className={tileClass} style={tileStyle}>
-                  {inner}
+              {/* Headline revenue — left-aligned editorial block. */}
+              <View style={{ marginTop: 22 }}>
+                <Text
+                  style={{
+                    fontFamily: 'PlusJakartaSans_500Medium',
+                    fontSize: 12,
+                    color: '#94a3b8',
+                    letterSpacing: 0.2,
+                    marginBottom: 4,
+                  }}
+                >
+                  Revenue
+                </Text>
+                <View className="flex-row items-baseline">
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    style={{
+                      fontFamily: 'PlusJakartaSans_700Bold',
+                      fontSize: 36,
+                      lineHeight: 42,
+                      letterSpacing: -1.4,
+                      color: '#0f172a',
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {revenueWhole}
+                  </Text>
+                  {!!revenueMinor && (
+                    <Text
+                      style={{
+                        fontFamily: 'PlusJakartaSans_600SemiBold',
+                        fontSize: 18,
+                        lineHeight: 42,
+                        letterSpacing: -0.4,
+                        color: '#94a3b8',
+                        fontVariant: ['tabular-nums'],
+                      }}
+                    >
+                      {revenueMinor}
+                    </Text>
+                  )}
                 </View>
-              );
-            })}
-          </View>
-        </View>
-        )}
+
+                {/* Trend reads as a line of text, not a pill. Flat periods
+                    keep the row height so the card never jumps. */}
+                <View className="flex-row items-center" style={{ marginTop: 6, minHeight: 18 }}>
+                  {revenueTrend && revenueTrend.direction !== 'flat' && (
+                    <>
+                      <Feather
+                        name={trendUp ? 'arrow-up-right' : 'arrow-down-right'}
+                        size={13}
+                        color={trendUp ? '#15803d' : '#b91c1c'}
+                      />
+                      <Text
+                        style={{
+                          fontFamily: 'PlusJakartaSans_600SemiBold',
+                          fontSize: 12,
+                          color: trendUp ? '#15803d' : '#b91c1c',
+                          marginLeft: 3,
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {trendPct}
+                      </Text>
+                      <Text
+                        style={{
+                          fontFamily: 'PlusJakartaSans_500Medium',
+                          fontSize: 12,
+                          color: '#94a3b8',
+                          marginLeft: 5,
+                        }}
+                      >
+                        {revenueTrend.label ?? 'vs previous period'}
+                      </Text>
+                    </>
+                  )}
+                </View>
+              </View>
+
+              {/* Hairline, then the breakdown as three columns split by
+                  vertical rules — no tiles, no icons, no colour chips. */}
+              <View
+                style={{
+                  height: StyleSheet.hairlineWidth,
+                  backgroundColor: 'rgba(15, 23, 42, 0.10)',
+                  marginTop: 18,
+                  marginHorizontal: -20,
+                }}
+              />
+              <View className="flex-row">
+                {metrics.map((m, i) => {
+                  const inner = (
+                    <>
+                      {m.locked ? (
+                        <View className="flex-row items-center" style={{ height: 24 }}>
+                          <Feather name="lock" size={12} color="#2563eb" />
+                          <Text
+                            style={{
+                              fontFamily: 'PlusJakartaSans_600SemiBold',
+                              fontSize: 13,
+                              color: '#2563eb',
+                              marginLeft: 5,
+                              letterSpacing: -0.1,
+                            }}
+                          >
+                            Upgrade
+                          </Text>
+                        </View>
+                      ) : (
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            fontFamily: 'PlusJakartaSans_700Bold',
+                            fontSize: 20,
+                            lineHeight: 24,
+                            letterSpacing: -0.6,
+                            color: '#0f172a',
+                            fontVariant: ['tabular-nums'],
+                          }}
+                        >
+                          {m.value.toLocaleString('en-US')}
+                        </Text>
+                      )}
+                      <Text
+                        style={{
+                          fontFamily: 'PlusJakartaSans_500Medium',
+                          fontSize: 12,
+                          color: '#94a3b8',
+                          marginTop: 3,
+                          letterSpacing: 0.1,
+                        }}
+                      >
+                        {m.label}
+                      </Text>
+                    </>
+                  );
+                  const colStyle = {
+                    flex: 1,
+                    paddingVertical: 16,
+                    paddingLeft: i === 0 ? 0 : 16,
+                    borderLeftWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
+                    borderLeftColor: 'rgba(15, 23, 42, 0.10)',
+                  } as const;
+
+                  if (m.onPress) {
+                    return (
+                      <TouchableOpacity
+                        key={m.key}
+                        onPress={m.onPress}
+                        activeOpacity={0.6}
+                        style={colStyle}
+                      >
+                        {inner}
+                      </TouchableOpacity>
+                    );
+                  }
+                  return (
+                    <View key={m.key} style={colStyle}>
+                      {inner}
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          );
+        })()}
 
         {/* Quick actions */}
         <View
-          className="mb-2 mx-4 bg-white px-4 pt-4 pb-3 rounded-2xl border border-gray-100"
-          style={{
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 2,
-          }}
+          className="mb-2 mx-4 bg-white px-5 pt-[18px] pb-3"
+          style={CARD_STYLE}
         >
-          {/* Eyebrow with a brand accent bar — matches the Store Overview
-              section header so titles feel paired, not floating. */}
           <View className="flex-row items-center gap-2 mb-4">
-            <View
-              style={{
-                width: 3,
-                height: 12,
-                borderRadius: 2,
-                // backgroundColor: '#7c3aed',
-              }}
-            />
-            <Text className="text-[11px] font-extrabold text-gray-500 uppercase tracking-[1.2px]">
-              Quick Actions
-            </Text>
+            <SectionTitle>Quick actions</SectionTitle>
           </View>
 
           {(() => {
@@ -1585,27 +1533,11 @@ export default function Home() {
             "all clear" placeholder. Drives behaviour, not just info. */}
         {hasAttentionItems && (
           <View
-            className="mx-4 mb-4 bg-white rounded-2xl border border-gray-100 overflow-hidden"
-            style={{
-              shadowColor: '#0f172a',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.04,
-              shadowRadius: 12,
-              elevation: 2,
-            }}
+            className="mx-4 mb-4 bg-white overflow-hidden"
+            style={CARD_STYLE}
           >
-            <View className="px-5 pt-4 pb-2 flex-row items-center gap-2">
-              <View
-                style={{
-                  width: 3,
-                  height: 12,
-                  borderRadius: 2,
-                  backgroundColor: '#e11d48',
-                }}
-              />
-              <Text className="text-[11px] font-extrabold text-gray-500 uppercase tracking-[1.2px]">
-                Needs your attention
-              </Text>
+            <View className="px-5 pt-[18px] pb-2 flex-row items-center gap-2">
+              <SectionTitle>Needs your attention</SectionTitle>
             </View>
 
             <View className="px-2 pb-2">
@@ -1680,32 +1612,14 @@ export default function Home() {
             gated on that claim. */}
         {canViewAnalytics && (
         <View
-          className="mx-4 mb-4 bg-white rounded-2xl border border-gray-100 overflow-hidden"
-          style={{
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 2,
-          }}
+          className="mx-4 mb-4 bg-white overflow-hidden"
+          style={CARD_STYLE}
         >
-          <View className="px-5 pt-4 pb-3 flex-row items-center justify-between">
+          <View className="px-5 pt-[18px] pb-3 flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
-              <View
-                style={{
-                  width: 3,
-                  height: 12,
-                  borderRadius: 2,
-                  backgroundColor: '#d97706',
-                }}
-              />
-              <Text className="text-[11px] font-extrabold text-gray-500 uppercase tracking-[1.2px]">
-                Top sellers
-              </Text>
+              <SectionTitle>Top sellers</SectionTitle>
             </View>
-            <Text className="text-[10.5px] text-gray-400 font-bold">
-              This month
-            </Text>
+            <Text style={SECTION_META_STYLE}>This month</Text>
           </View>
 
           {topSellers.length === 0 ? (
@@ -1798,28 +1712,12 @@ export default function Home() {
             app several times a day to see "did anything new come in?";
             this answers that without forcing them to navigate. */}
         <View
-          className="mx-4 mb-4 bg-white rounded-2xl border border-gray-100 overflow-hidden"
-          style={{
-            shadowColor: '#0f172a',
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.04,
-            shadowRadius: 12,
-            elevation: 2,
-          }}
+          className="mx-4 mb-4 bg-white overflow-hidden"
+          style={CARD_STYLE}
         >
-          <View className="px-5 pt-4 pb-3 flex-row items-center justify-between">
+          <View className="px-5 pt-[18px] pb-3 flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
-              <View
-                style={{
-                  width: 3,
-                  height: 12,
-                  borderRadius: 2,
-                  backgroundColor: '#059669',
-                }}
-              />
-              <Text className="text-[11px] font-extrabold text-gray-500 uppercase tracking-[1.2px]">
-                Recent orders
-              </Text>
+              <SectionTitle>Recent orders</SectionTitle>
             </View>
             {recentOrders.length > 0 && (
               <Pressable
@@ -1827,10 +1725,8 @@ export default function Home() {
                 hitSlop={6}
                 className="flex-row items-center gap-1 active:opacity-60"
               >
-                <Text className="text-[12px] text-blue-600 font-extrabold">
-                  See all
-                </Text>
-                <Ionicons name="arrow-forward" size={12} color="#2563eb" />
+                <Text style={[SECTION_META_STYLE, { color: '#0f172a' }]}>See all</Text>
+                <Feather name="chevron-right" size={14} color="#94a3b8" />
               </Pressable>
             )}
           </View>

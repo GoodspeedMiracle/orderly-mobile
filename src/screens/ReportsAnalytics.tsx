@@ -8,15 +8,21 @@ import {
   RefreshControl,
   Platform,
   TouchableOpacity,
+  StyleSheet,
 } from "react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
-import Ionicons from "@expo/vector-icons/Ionicons";
+import { Ionicons, Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import LinearGradient from "react-native-linear-gradient";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
 import { RootStackParamList } from "../navigation/types";
@@ -46,11 +52,13 @@ type AnalyticsView = "sales" | "growth" | "customers";
 type Period = RangeKey;
 
 const PERIODS: { label: string; value: Period }[] = [
+  // This month leads because it is the default window, so the active
+  // chip is always visible without scrolling the rail.
+  { label: "This month", value: "thismonth" },
   { label: "Today", value: "today" },
   { label: "Yesterday", value: "yesterday" },
   { label: "This week", value: "thisweek" },
   { label: "Last week", value: "lastweek" },
-  { label: "This month", value: "thismonth" },
   { label: "Last month", value: "lastmonth" },
   { label: "Last year", value: "lastyear" },
   { label: "Custom", value: "custom" },
@@ -61,11 +69,112 @@ const PERIODS: { label: string; value: Period }[] = [
 const formatCurrency = (n: number | null | undefined) =>
   `₦${(n ?? 0).toLocaleString("en-NG")}`;
 
-const compactCurrency = (n: number | null | undefined): string => {
-  const v = n ?? 0;
-  if (v >= 1_000_000) return `₦${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `₦${(v / 1_000).toFixed(1)}k`;
-  return `₦${v}`;
+// "−₦1,200" for a loss, "₦1,200" otherwise.
+const formatSigned = (n: number) =>
+  n < 0 ? `−${formatCurrency(Math.abs(n))}` : formatCurrency(n);
+
+const pluralise = (n: number, noun: string) =>
+  `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
+
+const capitalise = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+// Splits "₦27,000.00" so the kobo can be set smaller and lighter.
+const splitMoney = (formatted: string) => {
+  const dot = formatted.lastIndexOf(".");
+  return dot === -1
+    ? { whole: formatted, minor: "" }
+    : { whole: formatted.slice(0, dot), minor: formatted.slice(dot) };
+};
+
+// ---- Shared chrome (matches Home, Orders and Order details) ----------------
+
+const CARD_STYLE = {
+  borderRadius: 20,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: "rgba(15, 23, 42, 0.10)",
+  shadowColor: "#0f172a",
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.03,
+  shadowRadius: 8,
+  elevation: 1,
+} as const;
+const HAIRLINE = "rgba(15, 23, 42, 0.10)";
+
+const META_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 12,
+  color: "#94a3b8",
+  letterSpacing: -0.1,
+} as const;
+const BODY_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 13,
+  color: "#475569",
+  letterSpacing: -0.1,
+} as const;
+const STRONG_TEXT = {
+  fontFamily: "PlusJakartaSans_600SemiBold",
+  fontSize: 14,
+  color: "#0f172a",
+  letterSpacing: -0.2,
+  fontVariant: ["tabular-nums"] as ("tabular-nums")[],
+} as const;
+const STAT_TEXT = {
+  fontFamily: "PlusJakartaSans_700Bold",
+  fontSize: 16,
+  color: "#0f172a",
+  letterSpacing: -0.4,
+  fontVariant: ["tabular-nums"] as ("tabular-nums")[],
+} as const;
+const RANK_TEXT = {
+  fontFamily: "PlusJakartaSans_600SemiBold",
+  fontSize: 12,
+  color: "#94a3b8",
+  width: 16,
+  textAlign: "center" as const,
+  fontVariant: ["tabular-nums"] as ("tabular-nums")[],
+} as const;
+const HERO_META = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 12,
+  color: "rgba(255,255,255,0.68)",
+  letterSpacing: -0.1,
+} as const;
+
+// Quiet sentence-case section title shared with the dashboard.
+function SectionTitle({ children }: { children: ReactNode }) {
+  return (
+    <Text
+      style={{
+        fontFamily: "PlusJakartaSans_600SemiBold",
+        fontSize: 13,
+        color: "#64748b",
+        letterSpacing: -0.1,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+
+const AVATAR_TINTS: Array<{ bg: string; fg: string }> = [
+  { bg: "#e0ecff", fg: "#1d4ed8" },
+  { bg: "#d9f5ea", fg: "#047857" },
+  { bg: "#fde8e8", fg: "#b91c1c" },
+  { bg: "#ece8ff", fg: "#6d28d9" },
+  { bg: "#ffe9dc", fg: "#c2410c" },
+  { bg: "#fde4f0", fg: "#be185d" },
+  { bg: "#d8f3f1", fg: "#0f766e" },
+  { bg: "#f0e6ff", fg: "#7e22ce" },
+  { bg: "#fbf1cf", fg: "#a16207" },
+];
+const getAvatarTint = (name: string) => {
+  if (!name) return AVATAR_TINTS[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_TINTS[Math.abs(hash) % AVATAR_TINTS.length];
 };
 
 const calculateGrowthPct = (current: number, previous: number): number => {
@@ -261,22 +370,31 @@ export default function ReportsAnalytics({ navigation }: Props) {
 
   // ---- Render --------------------------------------------------------------
 
+  const revenueMoney = splitMoney(formatCurrency(totalRevenue));
+  const heroPeriod = periodLabel(period, customFrom, customTo);
+
   return (
-    <SafeAreaView className="flex-1 bg-gray-50" edges={["top"]}>
-      <StatusBar barStyle="dark-content" backgroundColor="#f9fafb" />
+    <SafeAreaView className="flex-1" style={{ backgroundColor: "#f8fafc" }} edges={["top"]}>
+      <StatusBar barStyle="dark-content" backgroundColor="#f8fafc" />
 
       {/* Top bar */}
-      <View className="px-6 pt-4 pb-2 flex-row items-center justify-between">
+      <View className="px-5 pt-3 pb-2 flex-row items-center justify-between">
         <TouchableOpacity
           onPress={() => navigation.goBack()}
           activeOpacity={0.7}
-          className="w-10 h-10 bg-white border border-gray-200 rounded-full items-center justify-center"
+          hitSlop={8}
+          className="w-10 h-10 bg-white rounded-full items-center justify-center"
+          style={{ borderWidth: StyleSheet.hairlineWidth, borderColor: HAIRLINE }}
         >
-          <Ionicons name="arrow-back" size={20} color="#111827" />
+          <Ionicons name="arrow-back" size={20} color="#0f172a" />
         </TouchableOpacity>
         <Text
-          className="text-[16px] text-gray-900"
-          style={{ fontFamily: "PlusJakartaSans_700Bold" }}
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            fontSize: 17,
+            color: "#0f172a",
+            letterSpacing: -0.3,
+          }}
         >
           Analytics
         </Text>
@@ -286,197 +404,183 @@ export default function ReportsAnalytics({ navigation }: Props) {
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingBottom: 32 }}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={onRefresh}
-            tintColor="#2563eb"
+            tintColor="#0957a5"
           />
         }
       >
-        {/* Hero card — keeps it scannable. The big number is the headline. */}
+        {/* Hero: the one number that matters, on the brand blue. */}
         <View
-          className="mx-5 mt-3 rounded-3xl overflow-hidden"
-          style={{ backgroundColor: "#0f172a" }}
+          className="mx-5 mt-2 overflow-hidden"
+          style={{ backgroundColor: "#0957a5", borderRadius: 20 }}
         >
-          <View
-            style={{
-              position: "absolute",
-              top: -50,
-              right: -50,
-              width: 180,
-              height: 180,
-              borderRadius: 90,
-              backgroundColor: "rgba(96, 165, 250, 0.18)",
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              bottom: -40,
-              left: -30,
-              width: 120,
-              height: 120,
-              borderRadius: 60,
-              backgroundColor: "rgba(96, 165, 250, 0.10)",
-            }}
-          />
+          <View style={{ paddingHorizontal: 20, paddingTop: 20, paddingBottom: 18 }}>
+            <Text style={HERO_META}>Revenue · {heroPeriod}</Text>
 
-          <View className="p-5">
-            <View className="flex-row items-center justify-between mb-3">
-              <Text className="text-[10.5px] font-extrabold text-blue-200 uppercase tracking-[1.4px]">
-                Revenue · {periodLabel(period, customFrom, customTo)}
+            <View className="flex-row items-baseline" style={{ marginTop: 6 }}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: 36,
+                  lineHeight: 42,
+                  letterSpacing: -1.4,
+                  color: "#ffffff",
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {loading ? "—" : revenueMoney.whole}
               </Text>
-              <View className="w-9 h-9 rounded-xl bg-blue-500/20 items-center justify-center border border-blue-400/30">
-                <Ionicons name="trending-up" size={16} color="#bfdbfe" />
-              </View>
-            </View>
-            <Text
-              className="text-white"
-              style={{
-                fontFamily: "PlusJakartaSans_700Bold",
-                fontSize: 32,
-                letterSpacing: -1,
-              }}
-            >
-              {loading ? "—" : formatCurrency(totalRevenue)}
-            </Text>
-
-            {!loading && heroDelta && (
-              <View className="flex-row items-center gap-2 mt-2.5">
-                <View
-                  className="flex-row items-center gap-1 px-2 py-0.5 rounded-full"
+              {!loading && !!revenueMoney.minor && (
+                <Text
                   style={{
-                    backgroundColor:
-                      heroDelta.pct >= 0 ? "rgba(52,211,153,0.18)" : "rgba(248,113,113,0.18)",
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 18,
+                    lineHeight: 42,
+                    letterSpacing: -0.4,
+                    color: "rgba(255,255,255,0.6)",
+                    fontVariant: ["tabular-nums"],
                   }}
                 >
-                  <Ionicons
-                    name={heroDelta.pct >= 0 ? "arrow-up" : "arrow-down"}
-                    size={11}
-                    color={heroDelta.pct >= 0 ? "#6ee7b7" : "#fca5a5"}
+                  {revenueMoney.minor}
+                </Text>
+              )}
+            </View>
+
+            {/* Trend and volume read as one quiet line of text. */}
+            <View className="flex-row items-center flex-wrap" style={{ marginTop: 6, minHeight: 18 }}>
+              {!loading && heroDelta && (
+                <>
+                  <Feather
+                    name={heroDelta.pct >= 0 ? "arrow-up-right" : "arrow-down-right"}
+                    size={13}
+                    color="#ffffff"
                   />
                   <Text
-                    className="text-[11.5px] font-extrabold"
-                    style={{ color: heroDelta.pct >= 0 ? "#6ee7b7" : "#fca5a5" }}
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontSize: 12,
+                      color: "#ffffff",
+                      marginLeft: 3,
+                      fontVariant: ["tabular-nums"],
+                    }}
                   >
                     {Math.abs(heroDelta.pct).toFixed(1)}%
                   </Text>
-                </View>
-                <Text className="text-blue-100/60 text-[11.5px]">
-                  vs {heroDelta.label}
+                  <Text style={[HERO_META, { marginLeft: 5 }]}>vs {heroDelta.label}</Text>
+                  <Text style={[HERO_META, { marginHorizontal: 6 }]}>·</Text>
+                </>
+              )}
+              {!loading && (
+                <Text style={HERO_META}>
+                  {pluralise(totalOrders, "order")} · {pluralise(totalCustomers, "customer")}
                 </Text>
-              </View>
-            )}
-
-            <View className="flex-row items-center gap-3 mt-2">
-              <Text className="text-blue-100/80 text-[12px]">
-                {totalOrders.toLocaleString()} orders
-              </Text>
-              <Text className="text-blue-100/40 text-[10px]">·</Text>
-              <Text className="text-blue-100/80 text-[12px]">
-                {totalCustomers.toLocaleString()} customers
-              </Text>
+              )}
             </View>
 
-            {/* Revenue → Expenses → Profit for the selected period, so
-                the hero tells the whole money story, not just sales. */}
-            <View className="flex-row mt-4 pt-4 border-t border-white/10">
-              <HeroMoneyStat
-                label="Revenue"
-                value={loading ? "—" : formatCurrency(totalRevenue)}
-                valueColor="#ffffff"
-              />
-              <HeroMoneyStat
+            {/* Revenue, expenses and profit for the same window. */}
+            <View
+              className="flex-row"
+              style={{
+                marginTop: 18,
+                paddingTop: 14,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: "rgba(255,255,255,0.22)",
+              }}
+            >
+              <HeroStat label="Revenue" value={loading ? "—" : formatCurrency(totalRevenue)} />
+              <HeroStat
                 label="Expenses"
-                value={loading ? "—" : `-${formatCurrency(expensesTotal)}`}
-                valueColor="#fcd34d"
+                value={
+                  loading
+                    ? "—"
+                    : expensesTotal > 0
+                    ? `−${formatCurrency(expensesTotal)}`
+                    : formatCurrency(0)
+                }
+                divider
               />
-              <HeroMoneyStat
+              <HeroStat
                 label="Net profit"
-                value={loading ? "—" : formatCurrency(netProfit)}
-                valueColor={netProfit >= 0 ? "#6ee7b7" : "#fca5a5"}
+                value={loading ? "—" : formatSigned(netProfit)}
+                divider
               />
             </View>
           </View>
         </View>
 
-        {/* Period pills */}
-        <View className="mt-4">
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
-          >
-            {PERIODS.map((p) => {
-              const isActive = period === p.value;
-              return (
-                <Pressable
-                  key={p.value}
-                  onPress={() => handlePeriodTap(p.value)}
-                  className={`px-4 py-2 rounded-full border ${
-                    isActive
-                      ? "bg-gray-900 border-gray-900"
-                      : "bg-white border-gray-200"
-                  }`}
+        {/* Period chips */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          className="mt-4"
+          contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
+        >
+          {PERIODS.map((p) => {
+            const isActive = period === p.value;
+            return (
+              <Pressable
+                key={p.value}
+                onPress={() => handlePeriodTap(p.value)}
+                style={{
+                  paddingHorizontal: 14,
+                  paddingVertical: 8,
+                  borderRadius: 999,
+                  backgroundColor: isActive ? "#0f172a" : "#ffffff",
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: isActive ? "#0f172a" : HAIRLINE,
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 13,
+                    letterSpacing: -0.1,
+                    color: isActive ? "#ffffff" : "#334155",
+                  }}
                 >
-                  <Text
-                    className={`text-[12.5px] font-extrabold ${
-                      isActive ? "text-white" : "text-gray-700"
-                    }`}
-                  >
-                    {p.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                  {p.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
-          {/* Edge fades — let pills dissolve into the background at the
-              screen edges instead of hard-cutting against them, so the rail
-              keeps the same 20px breathing room the cards respect. */}
-          <LinearGradient
-            pointerEvents="none"
-            colors={["#f9fafb", "rgba(249,250,251,0)"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: 24 }}
-          />
-          <LinearGradient
-            pointerEvents="none"
-            colors={["rgba(249,250,251,0)", "#f9fafb"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={{ position: "absolute", right: 0, top: 0, bottom: 0, width: 24 }}
-          />
-        </View>
-
-        {/* Traffic & conversion — a top-level, period-driven metric shown
-            above the view tabs so it stays visible on every tab, just like
-            the hero. Waits for data so it never flashes an empty funnel. */}
+        {/* Traffic and conversion: stays above the tabs so it is always in view. */}
         {!loading && (
-          <View className="px-5 mt-4">
-            <ConversionCard
-              visits={totalVisits}
-              orders={totalOrders}
-              revenue={totalRevenue}
-            />
+          <View className="px-5" style={{ marginTop: 24 }}>
+            <SectionTitle>Traffic and conversion</SectionTitle>
+            <View style={{ marginTop: 10 }}>
+              <ConversionCard
+                visits={totalVisits}
+                orders={totalOrders}
+                revenue={totalRevenue}
+              />
+            </View>
           </View>
         )}
 
-        {/* View tabs (Sales / Growth / Customers) */}
-        <View className="mx-5 mt-4 bg-white rounded-2xl border border-gray-100 p-1 flex-row">
+        {/* Segmented control: Sales / Growth / Customers */}
+        <View
+          className="mx-5 flex-row"
+          style={{
+            marginTop: 24,
+            padding: 3,
+            borderRadius: 12,
+            backgroundColor: "#e8edf3",
+          }}
+        >
           {(
             [
-              { id: "sales", label: "Sales", icon: "cash-outline" as const },
-              { id: "growth", label: "Growth", icon: "trending-up-outline" as const },
-              {
-                id: "customers",
-                label: "Customers",
-                icon: "people-outline" as const,
-              },
-            ] as { id: AnalyticsView; label: string; icon: keyof typeof Ionicons.glyphMap }[]
+              { id: "sales", label: "Sales" },
+              { id: "growth", label: "Growth" },
+              { id: "customers", label: "Customers" },
+            ] as { id: AnalyticsView; label: string }[]
           ).map((tab) => {
             const isActive = activeView === tab.id;
             return (
@@ -486,19 +590,25 @@ export default function ReportsAnalytics({ navigation }: Props) {
                   haptic();
                   setActiveView(tab.id);
                 }}
-                className={`flex-1 flex-row items-center justify-center gap-1.5 py-2.5 rounded-xl ${
-                  isActive ? "bg-blue-600" : ""
-                }`}
+                className="flex-1 items-center justify-center"
+                style={{
+                  paddingVertical: 9,
+                  borderRadius: 10,
+                  backgroundColor: isActive ? "#ffffff" : "transparent",
+                  shadowColor: "#0f172a",
+                  shadowOffset: { width: 0, height: 1 },
+                  shadowOpacity: isActive ? 0.06 : 0,
+                  shadowRadius: 3,
+                  elevation: isActive ? 1 : 0,
+                }}
               >
-                <Ionicons
-                  name={tab.icon}
-                  size={14}
-                  color={isActive ? "white" : "#6b7280"}
-                />
                 <Text
-                  className={`text-[12.5px] font-extrabold ${
-                    isActive ? "text-white" : "text-gray-600"
-                  }`}
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 13,
+                    letterSpacing: -0.1,
+                    color: isActive ? "#0f172a" : "#64748b",
+                  }}
                 >
                   {tab.label}
                 </Text>
@@ -508,57 +618,50 @@ export default function ReportsAnalytics({ navigation }: Props) {
         </View>
 
         {/* Body */}
-        <View className="px-5 mt-4">
+        <View className="px-5" style={{ marginTop: 16 }}>
           {loading ? (
-            <View className="bg-white rounded-3xl border border-gray-100 p-12 items-center justify-center">
-              <ActivityIndicator size="small" color="#2563eb" />
-              <Text className="text-[12.5px] text-gray-500 mt-2 font-semibold">
-                Loading your numbers…
-              </Text>
+            <View
+              className="bg-white items-center justify-center"
+              style={[CARD_STYLE, { paddingVertical: 48 }]}
+            >
+              <ActivityIndicator size="small" color="#0957a5" />
+              <Text style={[META_TEXT, { marginTop: 10 }]}>Loading your numbers</Text>
             </View>
           ) : (
             <>
               {activeView === "sales" && (
                 <SalesView
-                  totalRevenue={totalRevenue}
-                  expensesTotal={expensesTotal}
-                  netProfit={netProfit}
                   totalOrders={totalOrders}
                   totalCustomers={totalCustomers}
                   avgOrderValue={avgOrderValue}
-                  topProduct={topProduct}
+                  ordersPerCustomer={ordersPerCustomer}
                   bestSellers={bestSellers}
-                  period={period}
-                  customFromLabel={customFrom}
-                  customToLabel={customTo}
+                  periodText={heroPeriod}
                 />
               )}
-              {activeView === "growth" && (
-                <GrowthView data={data} />
-              )}
+              {activeView === "growth" && <GrowthView data={data} />}
               {activeView === "customers" && (
                 <CustomersView
                   totalCustomers={totalCustomers}
                   revenuePerCustomer={revenuePerCustomer}
                   ordersPerCustomer={ordersPerCustomer}
                   topCustomers={topCustomers}
-                  period={period}
-                  customFromLabel={customFrom}
-                  customToLabel={customTo}
+                  periodText={heroPeriod}
                 />
               )}
             </>
           )}
         </View>
-
       </ScrollView>
 
-      {/* Sticky download CTA — pinned below the scroll so it's on screen
-          the moment the page opens. Spelled out in plain words (not just
-          an icon) so every vendor knows exactly what it does. */}
+      {/* Sticky download action */}
       <View
-        className="px-5 pt-3 bg-white border-t border-gray-100"
-        style={{ paddingBottom: Math.max(insets.bottom, 14) }}
+        className="px-5 pt-3 bg-white"
+        style={{
+          paddingBottom: Math.max(insets.bottom, 14),
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: HAIRLINE,
+        }}
       >
         <TouchableOpacity
           onPress={() => {
@@ -566,26 +669,32 @@ export default function ReportsAnalytics({ navigation }: Props) {
             navigation.navigate("ReportDownload");
           }}
           activeOpacity={0.85}
-          className="flex-row items-center justify-center gap-2 bg-blue-600 rounded-2xl py-4"
+          className="flex-row items-center justify-center"
+          style={{
+            backgroundColor: "#2563eb",
+            borderRadius: 14,
+            paddingVertical: 15,
+            gap: 8,
+          }}
           accessibilityLabel="Download a report"
         >
-          <Ionicons name="download-outline" size={18} color="white" />
+          <Ionicons name="download-outline" size={18} color="#ffffff" />
           <Text
-            className="text-white text-[15px]"
-            style={{ fontFamily: "PlusJakartaSans_700Bold" }}
+            style={{
+              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontSize: 15,
+              color: "#ffffff",
+              letterSpacing: -0.2,
+            }}
           >
             Download a report
           </Text>
         </TouchableOpacity>
-        <Text className="text-[11px] text-gray-400 text-center mt-1.5">
-          Branded PDF or Excel — any week or month
+        <Text style={[META_TEXT, { textAlign: "center", marginTop: 8 }]}>
+          Branded PDF or Excel for any week or month
         </Text>
       </View>
 
-      {/* Custom-range picker — opens when the vendor taps the "Custom"
-          period pill (or taps it again to adjust). Re-uses the same
-          modal Home uses, so the vendor sees a consistent UI for date
-          ranges across the app. */}
       <CustomDateRangeModal
         visible={customModalVisible}
         onClose={() => setCustomModalVisible(false)}
@@ -601,175 +710,52 @@ export default function ReportsAnalytics({ navigation }: Props) {
 // ---- Views -----------------------------------------------------------------
 
 function SalesView({
-  totalRevenue,
-  expensesTotal,
-  netProfit,
   totalOrders,
   totalCustomers,
   avgOrderValue,
-  topProduct,
+  ordersPerCustomer,
   bestSellers,
-  period,
-  customFromLabel,
-  customToLabel,
+  periodText,
 }: {
-  totalRevenue: number;
-  expensesTotal: number;
-  netProfit: number;
   totalOrders: number;
   totalCustomers: number;
   avgOrderValue: number;
-  topProduct: BestSellingProduct | undefined;
+  ordersPerCustomer: number;
   bestSellers: BestSellingProduct[];
-  period: Period;
-  customFromLabel: Date;
-  customToLabel: Date;
+  periodText: string;
 }) {
   return (
     <View>
-      {/* KPI grid */}
-      <View className="flex-row gap-3 mb-3">
-        <KpiTile
-          icon="cash-outline"
-          tint="#dbeafe"
-          iconColor="#2563eb"
-          label="Revenue"
-          value={compactCurrency(totalRevenue)}
-        />
-        <KpiTile
-          icon="wallet-outline"
-          tint="#fef3c7"
-          iconColor="#d97706"
-          label="Expenses"
-          value={compactCurrency(expensesTotal)}
-        />
-      </View>
-      <View className="flex-row gap-3 mb-3">
-        <KpiTile
-          icon="trending-up-outline"
-          tint={netProfit >= 0 ? "#d1fae5" : "#fee2e2"}
-          iconColor={netProfit >= 0 ? "#059669" : "#dc2626"}
-          label="Net profit"
-          value={compactCurrency(netProfit)}
-        />
-        <KpiTile
-          icon="cart-outline"
-          tint="#e0e7ff"
-          iconColor="#4f46e5"
-          label="Orders"
-          value={totalOrders.toLocaleString()}
-        />
-      </View>
-      <View className="flex-row gap-3 mb-4">
-        <KpiTile
-          icon="people-outline"
-          tint="#f3e8ff"
-          iconColor="#9333ea"
-          label="Customers"
-          value={totalCustomers.toLocaleString()}
-        />
-        <KpiTile
-          icon="trophy-outline"
-          tint="#ede9fe"
-          iconColor="#7c3aed"
-          label="Avg order"
-          value={compactCurrency(avgOrderValue)}
-        />
+      {/* Revenue, expenses and profit already live in the hero, so this
+          grid only carries what the hero does not. */}
+      <StatGrid
+        items={[
+          { label: "Orders", value: totalOrders.toLocaleString() },
+          { label: "Customers", value: totalCustomers.toLocaleString() },
+          { label: "Average order", value: formatCurrency(avgOrderValue) },
+          { label: "Orders per customer", value: ordersPerCustomer.toFixed(1) },
+        ]}
+      />
+
+      <View className="flex-row items-baseline justify-between" style={{ marginTop: 24, marginBottom: 10 }}>
+        <SectionTitle>Top products</SectionTitle>
+        <Text style={META_TEXT}>{capitalise(periodText)}</Text>
       </View>
 
-      {/* Top performer hero — only when there's a real winner */}
-      {topProduct ? (
-        <View
-          className="rounded-3xl overflow-hidden mb-4"
-          style={{ backgroundColor: "#1e293b" }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: -30,
-              right: -30,
-              width: 130,
-              height: 130,
-              borderRadius: 65,
-              backgroundColor: "rgba(245, 158, 11, 0.20)",
-            }}
-          />
-          <View className="p-5">
-            <View className="flex-row items-start gap-3">
-              <View className="w-10 h-10 rounded-xl bg-amber-500/20 items-center justify-center border border-amber-400/40">
-                <Ionicons name="trophy" size={18} color="#fbbf24" />
-              </View>
-              <View className="flex-1 min-w-0">
-                <Text className="text-[10.5px] font-extrabold text-amber-300 uppercase tracking-[1.4px]">
-                  Top performer
-                </Text>
-                <Text
-                  className="text-white text-[18px] mt-0.5"
-                  style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    letterSpacing: -0.4,
-                  }}
-                  numberOfLines={1}
-                >
-                  {topProduct.productName}
-                </Text>
-                <View className="flex-row items-center gap-2 mt-1.5">
-                  <Text className="text-amber-100/85 text-[12px] font-bold">
-                    {topProduct.totalQuantitySold} sold
-                  </Text>
-                  <Text className="text-amber-100/40 text-[10px]">·</Text>
-                  <Text className="text-amber-100/85 text-[12px] font-bold">
-                    {compactCurrency(
-                      topProduct.totalQuantitySold * topProduct.unitPrice
-                    )}{" "}
-                    revenue
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* Top products list */}
-      <View
-        className="bg-white rounded-3xl border border-gray-100 overflow-hidden"
-        style={{
-          shadowColor: "#0f172a",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 12,
-          elevation: 2,
-        }}
-      >
-        <View className="px-5 py-4 border-b border-gray-100">
-          <Text className="text-[14px] font-extrabold text-gray-900">
-            Top products
-          </Text>
-          <Text className="text-[12px] text-gray-500 mt-0.5">
-            Best sellers in {periodLabel(period, customFromLabel, customToLabel)}
-          </Text>
-        </View>
-
+      <View className="bg-white overflow-hidden" style={CARD_STYLE}>
         {bestSellers.length === 0 ? (
-          <View className="px-5 py-12 items-center">
-            <View className="w-12 h-12 rounded-2xl bg-gray-50 items-center justify-center mb-2">
-              <Ionicons name="cube-outline" size={20} color="#9ca3af" />
-            </View>
-            <Text className="text-[13px] text-gray-500">
-              No sales yet in this period
-            </Text>
-            <Text className="text-[11.5px] text-gray-400 mt-1 text-center max-w-[240px]">
-              Once orders start coming in, your best sellers will show up here.
-            </Text>
-          </View>
+          <EmptyState
+            icon="cube-outline"
+            title="No sales yet in this period"
+            body="Once orders start coming in, your best sellers will show up here."
+          />
         ) : (
           bestSellers.map((p, i) => (
             <RankedProductRow
               key={p.productId || `${p.productName}-${i}`}
               rank={i + 1}
               product={p}
-              isLast={i === bestSellers.length - 1}
+              first={i === 0}
             />
           ))
         )}
@@ -778,79 +764,43 @@ function SalesView({
   );
 }
 
-function GrowthView({
-  data,
-}: {
-  data: StorePerformanceReportData | null;
-}) {
+function GrowthView({ data }: { data: StorePerformanceReportData | null }) {
   const trend = data?.growthTrend;
 
   const items = [
     {
       title: "Today vs yesterday",
-      icon: "today-outline" as const,
-      tint: "#dbeafe",
-      iconColor: "#2563eb",
       current: trend?.today?.totalRevenue ?? 0,
       previous: trend?.yesterday?.totalRevenue ?? 0,
     },
     {
       title: "This week vs last week",
-      icon: "calendar-outline" as const,
-      tint: "#d1fae5",
-      iconColor: "#059669",
       current: trend?.currentWeek?.totalRevenue ?? 0,
       previous: trend?.lastWeek?.totalRevenue ?? 0,
     },
     {
       title: "This month vs last month",
-      icon: "calendar-clear-outline" as const,
-      tint: "#ede9fe",
-      iconColor: "#7c3aed",
       current: trend?.currentMonth?.totalRevenue ?? 0,
       previous: trend?.lastMonth?.totalRevenue ?? 0,
     },
     {
       title: "This year vs last year",
-      icon: "ribbon-outline" as const,
-      tint: "#fef3c7",
-      iconColor: "#d97706",
       current: trend?.currentYear?.totalRevenue ?? 0,
       previous: trend?.lastYear?.totalRevenue ?? 0,
     },
   ];
 
   return (
-    <View className="gap-3">
-      <View
-        className="bg-white rounded-3xl border border-gray-100 p-5 flex-row items-center gap-3"
-        style={{
-          shadowColor: "#0f172a",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 12,
-          elevation: 2,
-        }}
-      >
-        <View className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-100 items-center justify-center">
-          <Ionicons name="trending-up" size={20} color="#2563eb" />
-        </View>
-        <View className="flex-1 min-w-0">
-          <Text
-            className="text-[14.5px] text-gray-900"
-            style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-          >
-            Growth & comparisons
-          </Text>
-          <Text className="text-[12px] text-gray-500 mt-0.5 leading-[18px]">
-            How this period compares to the one before — at a glance.
-          </Text>
-        </View>
+    <View>
+      <View className="flex-row items-baseline justify-between" style={{ marginBottom: 10 }}>
+        <SectionTitle>Revenue compared</SectionTitle>
+        <Text style={META_TEXT}>Current vs previous</Text>
       </View>
-
-      {items.map((item) => (
-        <GrowthCard key={item.title} {...item} />
-      ))}
+      <View className="bg-white overflow-hidden" style={CARD_STYLE}>
+        {items.map((item, i) => (
+          <GrowthRow key={item.title} {...item} first={i === 0} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -860,192 +810,41 @@ function CustomersView({
   revenuePerCustomer,
   ordersPerCustomer,
   topCustomers,
-  period,
-  customFromLabel,
-  customToLabel,
+  periodText,
 }: {
   totalCustomers: number;
   revenuePerCustomer: number;
   ordersPerCustomer: number;
   topCustomers: TopCustomer[];
-  period: Period;
-  customFromLabel?: Date | null;
-  customToLabel?: Date | null;
+  periodText: string;
 }) {
-  const topCustomer = topCustomers[0];
+  const shown = topCustomers.slice(0, 5);
   return (
-    <View className="gap-3">
-      {/* Headline customers card */}
-      <View
-        className="rounded-3xl overflow-hidden p-5"
-        style={{ backgroundColor: "#0c4a6e" }}
-      >
-        <View
-          style={{
-            position: "absolute",
-            top: -40,
-            right: -40,
-            width: 140,
-            height: 140,
-            borderRadius: 70,
-            backgroundColor: "rgba(125, 211, 252, 0.18)",
-          }}
-        />
-        <View className="flex-row items-center justify-between">
-          <View>
-            <Text className="text-[10.5px] font-extrabold text-cyan-200 uppercase tracking-[1.4px]">
-              Customers reached
-            </Text>
-            <Text
-              className="text-white mt-1"
-              style={{
-                fontFamily: "PlusJakartaSans_700Bold",
-                fontSize: 34,
-                letterSpacing: -1,
-              }}
-            >
-              {totalCustomers.toLocaleString()}
-            </Text>
-          </View>
-          <View className="w-12 h-12 rounded-2xl bg-cyan-400/20 items-center justify-center border border-cyan-300/30">
-            <Ionicons name="people" size={22} color="#bae6fd" />
-          </View>
-        </View>
+    <View>
+      <StatGrid
+        columns={3}
+        items={[
+          { label: "Customers", value: totalCustomers.toLocaleString() },
+          { label: "Per customer", value: formatCurrency(revenuePerCustomer) },
+          { label: "Orders each", value: ordersPerCustomer.toFixed(1) },
+        ]}
+      />
+
+      <View className="flex-row items-baseline justify-between" style={{ marginTop: 24, marginBottom: 10 }}>
+        <SectionTitle>Top customers</SectionTitle>
+        <Text style={META_TEXT}>{capitalise(periodText)}</Text>
       </View>
 
-      {/* Per-customer derived insights */}
-      <View className="flex-row gap-3">
-        <KpiTile
-          icon="cash-outline"
-          tint="#dbeafe"
-          iconColor="#2563eb"
-          label="Revenue / customer"
-          value={compactCurrency(revenuePerCustomer)}
-        />
-        <KpiTile
-          icon="cart-outline"
-          tint="#fce7f3"
-          iconColor="#db2777"
-          label="Orders / customer"
-          value={ordersPerCustomer.toFixed(1)}
-        />
-      </View>
-
-      {/* Top customer hero — mirrors the "Top performer" card on the
-          Sales view so the two tabs feel like siblings. Only shows when
-          there's a real winner to celebrate. */}
-      {topCustomer ? (
-        <View
-          className="rounded-3xl overflow-hidden mt-1"
-          style={{ backgroundColor: "#1e293b" }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: -30,
-              right: -30,
-              width: 130,
-              height: 130,
-              borderRadius: 65,
-              backgroundColor: "rgba(6, 182, 212, 0.20)",
-            }}
+      <View className="bg-white overflow-hidden" style={CARD_STYLE}>
+        {shown.length === 0 ? (
+          <EmptyState
+            icon="people-outline"
+            title="No customers yet in this period"
+            body="Once shoppers start placing orders, your top spenders will show up here."
           />
-          <View className="p-5">
-            <View className="flex-row items-start gap-3">
-              <View className="w-10 h-10 rounded-xl bg-cyan-500/20 items-center justify-center border border-cyan-400/40">
-                <Ionicons name="star" size={18} color="#22d3ee" />
-              </View>
-              <View className="flex-1 min-w-0">
-                <Text className="text-[10.5px] font-extrabold text-cyan-300 uppercase tracking-[1.4px]">
-                  Top customer
-                </Text>
-                <Text
-                  className="text-white text-[18px] mt-0.5"
-                  style={{
-                    fontFamily: "PlusJakartaSans_700Bold",
-                    letterSpacing: -0.4,
-                  }}
-                  numberOfLines={1}
-                >
-                  {(topCustomer.name || "").trim() ||
-                    (topCustomer.email || "").trim() ||
-                    "N/A"}
-                </Text>
-                {/* Show a quiet contact line under the headline so the
-                    vendor can recognise the customer at a glance. */}
-                {(() => {
-                  const heroHasName = !!(topCustomer.name || "").trim();
-                  const heroHasEmail = !!(topCustomer.email || "").trim();
-                  const heroPhone = (topCustomer.phoneNumber || "").trim();
-                  const heroParts: string[] = [];
-                  if (heroPhone) heroParts.push(heroPhone);
-                  if (heroHasName && heroHasEmail) heroParts.push((topCustomer.email || "").trim());
-                  if (heroParts.length === 0) return null;
-                  return (
-                    <Text
-                      className="text-cyan-100/70 text-[11.5px] mt-0.5"
-                      numberOfLines={1}
-                    >
-                      {heroParts.join(" · ")}
-                    </Text>
-                  );
-                })()}
-                <View className="flex-row items-center gap-2 mt-1.5">
-                  <Text className="text-cyan-100/85 text-[12px] font-bold">
-                    {topCustomer.totalOrders}{" "}
-                    {topCustomer.totalOrders === 1 ? "order" : "orders"}
-                  </Text>
-                  <Text className="text-cyan-100/40 text-[10px]">·</Text>
-                  <Text className="text-cyan-100/85 text-[12px] font-bold">
-                    {compactCurrency(topCustomer.totalAmount)} spent
-                  </Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        </View>
-      ) : null}
-
-      {/* Top customers list — same shape as Top products on Sales tab */}
-      <View
-        className="bg-white rounded-3xl border border-gray-100 overflow-hidden"
-        style={{
-          shadowColor: "#0f172a",
-          shadowOffset: { width: 0, height: 2 },
-          shadowOpacity: 0.04,
-          shadowRadius: 12,
-          elevation: 2,
-        }}
-      >
-        <View className="px-5 py-4 border-b border-gray-100">
-          <Text className="text-[14px] font-extrabold text-gray-900">
-            Top customers
-          </Text>
-          <Text className="text-[12px] text-gray-500 mt-0.5">
-            Biggest spenders in {periodLabel(period, customFromLabel, customToLabel)}
-          </Text>
-        </View>
-
-        {topCustomers.length === 0 ? (
-          <View className="px-5 py-12 items-center">
-            <View className="w-12 h-12 rounded-2xl bg-gray-50 items-center justify-center mb-2">
-              <Ionicons name="people-outline" size={20} color="#9ca3af" />
-            </View>
-            <Text className="text-[13px] text-gray-500">
-              No customers yet in this period
-            </Text>
-            <Text className="text-[11.5px] text-gray-400 mt-1 text-center max-w-[240px]">
-              Once shoppers start placing orders, your top spenders will show up here.
-            </Text>
-          </View>
         ) : (
-          topCustomers.slice(0, 5).map((c, i) => (
-            <RankedCustomerRow
-              key={`${c.name}-${i}`}
-              rank={i + 1}
-              customer={c}
-              isLast={i === Math.min(topCustomers.length, 5) - 1}
-            />
+          shown.map((c, i) => (
+            <RankedCustomerRow key={`${c.name}-${i}`} rank={i + 1} customer={c} first={i === 0} />
           ))
         )}
       </View>
@@ -1053,23 +852,62 @@ function CustomersView({
   );
 }
 
-// Compact row for the Top customers list. Mirrors RankedProductRow's
-// visual rhythm on purpose so the two lists feel like a set.
+// ---- Rows ------------------------------------------------------------------
+
+function RankedProductRow({
+  rank,
+  product,
+  first,
+}: {
+  rank: number;
+  product: BestSellingProduct;
+  first: boolean;
+}) {
+  const productRevenue = product.totalQuantitySold * product.unitPrice;
+  const meta = [
+    `${product.totalQuantitySold} sold`,
+    `${formatCurrency(product.unitPrice)} each`,
+    product.category || "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <View
+      className="flex-row items-center"
+      style={{
+        paddingHorizontal: 18,
+        paddingVertical: 14,
+        gap: 14,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: HAIRLINE,
+      }}
+    >
+      <Text style={RANK_TEXT}>{rank}</Text>
+      <View className="flex-1 min-w-0">
+        <Text style={STRONG_TEXT} numberOfLines={1}>
+          {product.productName}
+        </Text>
+        <Text style={[META_TEXT, { marginTop: 3 }]} numberOfLines={1}>
+          {meta}
+        </Text>
+      </View>
+      <Text style={STRONG_TEXT}>{formatCurrency(productRevenue)}</Text>
+    </View>
+  );
+}
+
 function RankedCustomerRow({
   rank,
   customer,
-  isLast,
+  first,
 }: {
   rank: number;
   customer: TopCustomer;
-  isLast: boolean;
+  first: boolean;
 }) {
-  // Display rules:
-  //   - Primary: name when set, else email, else "N/A".
-  //   - Sub-line: phone + email when name is the primary; just phone
-  //     when email is already the primary (don't repeat it).
-  //   - Initials: derived from the primary string. "??" fallback only
-  //     hits the truly-anonymous "N/A" case.
+  // Primary: name when set, else email, else "N/A". The sub-line never
+  // repeats whatever the primary already shows.
   const rawName = (customer.name || "").trim();
   const rawEmail = (customer.email || "").trim();
   const rawPhone = (customer.phoneNumber || "").trim();
@@ -1083,101 +921,175 @@ function RankedCustomerRow({
   const subline = subParts.join(" · ");
 
   const initials = (() => {
-    if (!hasName && !hasEmail) return "??";
+    if (!hasName && !hasEmail) return "?";
     if (hasName) {
       const parts = rawName.split(/\s+/).filter(Boolean);
       if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
       return (parts[0][0] + parts[1][0]).toUpperCase();
     }
-    // Email primary — first two letters of the local part.
     return rawEmail.slice(0, 2).toUpperCase();
   })();
-
-  // Subtle rank-based tint — gold/silver/bronze for the top three,
-  // muted gray for the rest.
-  const rankTint =
-    rank === 1
-      ? { bg: "#fef3c7", color: "#b45309" }
-      : rank === 2
-      ? { bg: "#e0e7ff", color: "#4338ca" }
-      : rank === 3
-      ? { bg: "#ffedd5", color: "#c2410c" }
-      : { bg: "#f3f4f6", color: "#6b7280" };
+  const tint = getAvatarTint(primary);
 
   return (
     <View
-      className={`flex-row items-center gap-3 px-5 py-3.5 ${
-        isLast ? "" : "border-b border-gray-50"
-      }`}
+      className="flex-row items-center"
+      style={{
+        paddingHorizontal: 18,
+        paddingVertical: 13,
+        gap: 12,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: HAIRLINE,
+      }}
     >
+      <Text style={RANK_TEXT}>{rank}</Text>
       <View
-        className="w-7 h-7 rounded-full items-center justify-center"
-        style={{ backgroundColor: rankTint.bg }}
+        className="items-center justify-center"
+        style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: tint.bg }}
       >
         <Text
-          className="text-[11px] font-extrabold"
-          style={{ color: rankTint.color }}
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            fontSize: 12,
+            color: tint.fg,
+            letterSpacing: -0.2,
+          }}
         >
-          {rank}
-        </Text>
-      </View>
-      <View className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center">
-        <Text className="text-[12px] font-extrabold text-gray-600">
           {initials}
         </Text>
       </View>
       <View className="flex-1 min-w-0">
-        <Text
-          className="text-[13.5px] text-gray-900"
-          style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-          numberOfLines={1}
-        >
+        <Text style={STRONG_TEXT} numberOfLines={1}>
           {primary}
         </Text>
-        {subline ? (
-          <Text className="text-[10.5px] text-gray-500 mt-0.5" numberOfLines={1}>
-            {subline}
-          </Text>
-        ) : null}
-        <Text className="text-[10.5px] text-gray-400 mt-0.5">
-          {customer.totalOrders}{" "}
-          {customer.totalOrders === 1 ? "order" : "orders"}
+        <Text style={[META_TEXT, { marginTop: 3 }]} numberOfLines={1}>
+          {[subline, pluralise(customer.totalOrders, "order")].filter(Boolean).join(" · ")}
         </Text>
       </View>
-      <Text className="text-[13px] font-extrabold text-gray-900">
-        {compactCurrency(customer.totalAmount)}
+      <Text style={STRONG_TEXT}>{formatCurrency(customer.totalAmount)}</Text>
+    </View>
+  );
+}
+
+function GrowthRow({
+  title,
+  current,
+  previous,
+  first,
+}: {
+  title: string;
+  current: number;
+  previous: number;
+  first: boolean;
+}) {
+  const growth = calculateGrowthPct(current, previous);
+  const flat = current === previous;
+  const up = growth >= 0;
+  const max = Math.max(current, previous, 1);
+
+  return (
+    <View
+      style={{
+        paddingHorizontal: 18,
+        paddingVertical: 15,
+        borderTopWidth: first ? 0 : StyleSheet.hairlineWidth,
+        borderTopColor: HAIRLINE,
+      }}
+    >
+      <View className="flex-row items-center justify-between">
+        <Text style={STRONG_TEXT}>{title}</Text>
+        {flat ? (
+          <Text style={META_TEXT}>No change</Text>
+        ) : (
+          <View className="flex-row items-center">
+            <Feather
+              name={up ? "arrow-up-right" : "arrow-down-right"}
+              size={13}
+              color={up ? "#15803d" : "#b91c1c"}
+            />
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 12,
+                color: up ? "#15803d" : "#b91c1c",
+                marginLeft: 3,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {Math.abs(growth).toFixed(1)}%
+            </Text>
+          </View>
+        )}
+      </View>
+      <Text style={[META_TEXT, { marginTop: 3 }]}>
+        {formatCurrency(current)} now · {formatCurrency(previous)} before
       </Text>
+
+      {/* Two thin bars on one scale: dark is now, grey is before. */}
+      <View style={{ marginTop: 10, gap: 4 }}>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: "#f1f5f9", overflow: "hidden" }}>
+          <View
+            style={{
+              height: "100%",
+              borderRadius: 2,
+              width: `${(current / max) * 100}%`,
+              backgroundColor: "#0f172a",
+            }}
+          />
+        </View>
+        <View style={{ height: 4, borderRadius: 2, backgroundColor: "#f1f5f9", overflow: "hidden" }}>
+          <View
+            style={{
+              height: "100%",
+              borderRadius: 2,
+              width: `${(previous / max) * 100}%`,
+              backgroundColor: "#cbd5e1",
+            }}
+          />
+        </View>
+      </View>
     </View>
   );
 }
 
 // ---- Reusable bits ---------------------------------------------------------
 
-/** Small money figure in the dark hero (Revenue / Expenses / Profit). */
-function HeroMoneyStat({
+/** Label over value inside the blue hero, with an optional left hairline. */
+function HeroStat({
   label,
   value,
-  valueColor,
+  divider,
 }: {
   label: string;
   value: string;
-  valueColor: string;
+  divider?: boolean;
 }) {
   return (
-    <View className="flex-1">
-      <Text className="text-[9px] font-extrabold text-blue-200/70 uppercase tracking-[1px]">
-        {label}
-      </Text>
+    <View
+      className="flex-1"
+      style={
+        divider
+          ? {
+              paddingLeft: 14,
+              marginLeft: 14,
+              borderLeftWidth: StyleSheet.hairlineWidth,
+              borderLeftColor: "rgba(255,255,255,0.22)",
+            }
+          : undefined
+      }
+    >
+      <Text style={HERO_META}>{label}</Text>
       <Text
-        className="mt-1"
-        style={{
-          fontFamily: "PlusJakartaSans_700Bold",
-          fontSize: 14.5,
-          letterSpacing: -0.3,
-          color: valueColor,
-        }}
         numberOfLines={1}
         adjustsFontSizeToFit
+        style={{
+          fontFamily: "PlusJakartaSans_600SemiBold",
+          fontSize: 15,
+          letterSpacing: -0.3,
+          color: "#ffffff",
+          marginTop: 3,
+          fontVariant: ["tabular-nums"],
+        }}
       >
         {value}
       </Text>
@@ -1185,11 +1097,67 @@ function HeroMoneyStat({
   );
 }
 
+/** One white card of equal cells, hairline separated, label over value. */
+function StatGrid({
+  items,
+  columns = 2,
+}: {
+  items: { label: string; value: string }[];
+  columns?: 2 | 3;
+}) {
+  const rows: { label: string; value: string }[][] = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+
+  return (
+    <View className="bg-white overflow-hidden" style={CARD_STYLE}>
+      {rows.map((row, r) => (
+        <View
+          key={r}
+          className="flex-row"
+          style={{
+            borderTopWidth: r === 0 ? 0 : StyleSheet.hairlineWidth,
+            borderTopColor: HAIRLINE,
+          }}
+        >
+          {row.map((cell, c) => (
+            <View
+              key={cell.label}
+              className="flex-1"
+              style={{
+                paddingHorizontal: 18,
+                paddingVertical: 16,
+                borderLeftWidth: c === 0 ? 0 : StyleSheet.hairlineWidth,
+                borderLeftColor: HAIRLINE,
+              }}
+            >
+              <Text style={META_TEXT} numberOfLines={1}>
+                {cell.label}
+              </Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: columns === 3 ? 17 : 19,
+                  letterSpacing: -0.5,
+                  color: "#0f172a",
+                  marginTop: 4,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {cell.value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
- * Traffic → orders funnel with a headline conversion rate. Built entirely
- * from real report data (`totalVisits` + `totalOrders` + revenue), so it
- * never fabricates a trend. Self-hides its numbers behind a friendly empty
- * state when no visits were tracked in the period.
+ * Visits to orders, with the conversion rate as the headline. Built only
+ * from real report data, so it never invents a trend.
  */
 function ConversionCard({
   visits,
@@ -1203,92 +1171,66 @@ function ConversionCard({
   const conversionRate = visits > 0 ? (orders / visits) * 100 : 0;
   const revenuePerVisit = visits > 0 ? Math.round(revenue / visits) : 0;
   // Keep a sliver visible so a non-zero order count never renders as an
-  // invisible bar; cap at 100% for the (rare) orders > visits edge.
+  // invisible bar; cap at 100% for the rare orders > visits edge.
   const ordersWidth =
-    visits > 0 ? Math.min(Math.max((orders / visits) * 100, 3), 100) : 0;
+    visits > 0 ? Math.min(Math.max((orders / visits) * 100, 2), 100) : 0;
 
   return (
-    <View
-      className="bg-white rounded-3xl border border-gray-100 p-5 mb-4"
-      style={{
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 12,
-        elevation: 2,
-      }}
-    >
-      <View className="flex-row items-center justify-between mb-4">
-        <View className="flex-1 pr-3">
-          <Text className="text-[14px] font-extrabold text-gray-900">
-            Traffic & conversion
-          </Text>
-          <Text className="text-[12px] text-gray-500 mt-0.5">
-            How many visitors became buyers
-          </Text>
-        </View>
-        <View className="w-9 h-9 rounded-xl bg-indigo-50 items-center justify-center">
-          <Ionicons name="funnel-outline" size={17} color="#4f46e5" />
-        </View>
-      </View>
-
+    <View className="bg-white" style={[CARD_STYLE, { paddingHorizontal: 18, paddingVertical: 18 }]}>
       {visits === 0 ? (
-        <View className="py-4 items-center">
-          <View className="w-12 h-12 rounded-2xl bg-gray-50 items-center justify-center mb-2">
-            <Ionicons name="eye-off-outline" size={20} color="#9ca3af" />
-          </View>
-          <Text className="text-[13px] text-gray-500">
-            No store visits tracked yet
-          </Text>
-          <Text className="text-[11.5px] text-gray-400 mt-1 text-center max-w-[240px]">
-            Traffic to your storefront in this period will show up here.
-          </Text>
-        </View>
+        <EmptyState
+          icon="eye-off-outline"
+          title="No store visits tracked yet"
+          body="Traffic to your storefront in this period will show up here."
+          compact
+        />
       ) : (
         <>
-          <View className="flex-row items-end gap-2 mb-4">
+          <View className="flex-row items-baseline">
             <Text
-              className="text-gray-900"
               style={{
                 fontFamily: "PlusJakartaSans_700Bold",
                 fontSize: 30,
-                letterSpacing: -1,
+                lineHeight: 36,
+                letterSpacing: -1.1,
+                color: "#0f172a",
+                fontVariant: ["tabular-nums"],
               }}
             >
               {conversionRate.toFixed(1)}%
             </Text>
-            <Text className="text-[12.5px] text-gray-500 mb-1.5">
-              of visitors bought
-            </Text>
+            <Text style={[META_TEXT, { marginLeft: 8 }]}>of visitors bought</Text>
           </View>
 
-          <View className="gap-3">
-            <FunnelRow label="Visits" value={visits} width={100} color="#c7d2fe" />
-            <FunnelRow label="Orders" value={orders} width={ordersWidth} color="#4f46e5" />
+          <View style={{ marginTop: 16, gap: 12 }}>
+            <FunnelRow label="Visits" value={visits} width={100} color="#cbd5e1" />
+            <FunnelRow label="Orders" value={orders} width={ordersWidth} color="#0957a5" />
           </View>
 
-          <View className="flex-row mt-4 pt-4 border-t border-gray-100">
+          <View
+            className="flex-row"
+            style={{
+              marginTop: 16,
+              paddingTop: 14,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: HAIRLINE,
+            }}
+          >
             <View className="flex-1">
-              <Text className="text-[10px] font-extrabold text-gray-400 uppercase tracking-[1.1px]">
-                Store visits
-              </Text>
-              <Text
-                className="text-gray-900 mt-1"
-                style={{ fontFamily: "PlusJakartaSans_700Bold", fontSize: 15 }}
-              >
-                {visits.toLocaleString()}
-              </Text>
+              <Text style={META_TEXT}>Store visits</Text>
+              <Text style={[STAT_TEXT, { marginTop: 3 }]}>{visits.toLocaleString()}</Text>
             </View>
-            <View className="flex-1">
-              <Text className="text-[10px] font-extrabold text-gray-400 uppercase tracking-[1.1px]">
-                Revenue / visit
-              </Text>
-              <Text
-                className="text-gray-900 mt-1"
-                style={{ fontFamily: "PlusJakartaSans_700Bold", fontSize: 15 }}
-              >
-                {compactCurrency(revenuePerVisit)}
-              </Text>
+            <View
+              className="flex-1"
+              style={{
+                paddingLeft: 14,
+                marginLeft: 14,
+                borderLeftWidth: StyleSheet.hairlineWidth,
+                borderLeftColor: HAIRLINE,
+              }}
+            >
+              <Text style={META_TEXT}>Revenue per visit</Text>
+              <Text style={[STAT_TEXT, { marginTop: 3 }]}>{formatCurrency(revenuePerVisit)}</Text>
             </View>
           </View>
         </>
@@ -1311,255 +1253,35 @@ function FunnelRow({
 }) {
   return (
     <View>
-      <View className="flex-row justify-between mb-1">
-        <Text className="text-[11.5px] font-bold text-gray-700">{label}</Text>
-        <Text className="text-[11.5px] font-extrabold text-gray-900">
-          {value.toLocaleString()}
-        </Text>
+      <View className="flex-row justify-between" style={{ marginBottom: 6 }}>
+        <Text style={BODY_TEXT}>{label}</Text>
+        <Text style={STRONG_TEXT}>{value.toLocaleString()}</Text>
       </View>
-      <View className="h-2.5 bg-gray-100 rounded-full overflow-hidden">
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: "#f1f5f9", overflow: "hidden" }}>
         <View
-          className="h-full rounded-full"
-          style={{ width: `${width}%`, backgroundColor: color }}
+          style={{ height: "100%", borderRadius: 3, width: `${width}%`, backgroundColor: color }}
         />
       </View>
     </View>
   );
 }
 
-function KpiTile({
+function EmptyState({
   icon,
-  tint,
-  iconColor,
-  label,
-  value,
-}: {
-  icon: keyof typeof Ionicons.glyphMap;
-  tint: string;
-  iconColor: string;
-  label: string;
-  value: string;
-}) {
-  return (
-    <View
-      className="flex-1 bg-white rounded-3xl border border-gray-100 p-4"
-      style={{
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 12,
-        elevation: 2,
-      }}
-    >
-      <View
-        className="w-9 h-9 rounded-xl items-center justify-center mb-3"
-        style={{ backgroundColor: tint }}
-      >
-        <Ionicons name={icon} size={18} color={iconColor} />
-      </View>
-      <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.2px] mb-1">
-        {label}
-      </Text>
-      <Text
-        className="text-gray-900"
-        style={{
-          fontFamily: "PlusJakartaSans_700Bold",
-          fontSize: 18,
-          letterSpacing: -0.4,
-        }}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {value}
-      </Text>
-    </View>
-  );
-}
-
-function GrowthCard({
   title,
-  icon,
-  tint,
-  iconColor,
-  current,
-  previous,
+  body,
+  compact,
 }: {
-  title: string;
   icon: keyof typeof Ionicons.glyphMap;
-  tint: string;
-  iconColor: string;
-  current: number;
-  previous: number;
+  title: string;
+  body: string;
+  compact?: boolean;
 }) {
-  const growth = calculateGrowthPct(current, previous);
-  const isPositive = growth >= 0;
-  const max = Math.max(current, previous, 1);
-  const currentPct = (current / max) * 100;
-  const previousPct = (previous / max) * 100;
-
   return (
-    <View
-      className="bg-white rounded-3xl border border-gray-100 overflow-hidden"
-      style={{
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 12,
-        elevation: 2,
-      }}
-    >
-      <View className="px-5 py-4 border-b border-gray-100 flex-row items-center justify-between gap-3">
-        <View className="flex-row items-center gap-2.5 flex-1 min-w-0">
-          <View
-            className="w-9 h-9 rounded-xl items-center justify-center"
-            style={{ backgroundColor: tint }}
-          >
-            <Ionicons name={icon} size={16} color={iconColor} />
-          </View>
-          <Text
-            className="text-[13.5px] text-gray-900 flex-1"
-            style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-            numberOfLines={1}
-          >
-            {title}
-          </Text>
-        </View>
-
-        <View
-          className={`flex-row items-center gap-1 px-2.5 py-1 rounded-full ${
-            isPositive ? "bg-emerald-50" : "bg-rose-50"
-          }`}
-        >
-          <Ionicons
-            name={isPositive ? "arrow-up" : "arrow-down"}
-            size={11}
-            color={isPositive ? "#059669" : "#dc2626"}
-          />
-          <Text
-            className={`text-[11px] font-extrabold ${
-              isPositive ? "text-emerald-700" : "text-rose-700"
-            }`}
-          >
-            {Math.abs(growth).toFixed(1)}%
-          </Text>
-        </View>
-      </View>
-
-      <View className="px-5 py-4">
-        <Text
-          className="text-gray-900"
-          style={{
-            fontFamily: "PlusJakartaSans_700Bold",
-            fontSize: 22,
-            letterSpacing: -0.7,
-          }}
-        >
-          {formatCurrency(current)}
-        </Text>
-        <Text className="text-[11.5px] text-gray-500 mt-0.5">
-          vs {formatCurrency(previous)} previous
-        </Text>
-
-        {/* Compare bars */}
-        <View className="mt-4 gap-2.5">
-          <View>
-            <View className="flex-row justify-between mb-1">
-              <Text className="text-[11px] font-bold text-gray-700">
-                Current
-              </Text>
-              <Text className="text-[11px] font-extrabold text-gray-900">
-                {compactCurrency(current)}
-              </Text>
-            </View>
-            <View className="h-2 bg-gray-100 rounded-full overflow-hidden">
-              <View
-                className={`h-full rounded-full ${
-                  isPositive ? "bg-emerald-500" : "bg-rose-500"
-                }`}
-                style={{ width: `${currentPct}%` }}
-              />
-            </View>
-          </View>
-          <View>
-            <View className="flex-row justify-between mb-1">
-              <Text className="text-[11px] font-semibold text-gray-500">
-                Previous
-              </Text>
-              <Text className="text-[11px] font-bold text-gray-600">
-                {compactCurrency(previous)}
-              </Text>
-            </View>
-            <View className="h-2 bg-gray-100 rounded-full overflow-hidden">
-              <View
-                className="h-full rounded-full bg-gray-400"
-                style={{ width: `${previousPct}%` }}
-              />
-            </View>
-          </View>
-        </View>
-      </View>
-    </View>
-  );
-}
-
-function RankedProductRow({
-  rank,
-  product,
-  isLast,
-}: {
-  rank: number;
-  product: BestSellingProduct;
-  isLast: boolean;
-}) {
-  const rankBadgeStyle =
-    rank === 1
-      ? { bg: "bg-amber-100", text: "text-amber-700" }
-      : rank === 2
-      ? { bg: "bg-gray-200", text: "text-gray-700" }
-      : rank === 3
-      ? { bg: "bg-orange-100", text: "text-orange-700" }
-      : { bg: "bg-gray-50", text: "text-gray-600" };
-
-  const productRevenue = product.totalQuantitySold * product.unitPrice;
-
-  return (
-    <View
-      className={`flex-row items-center gap-3 px-5 py-3.5 ${
-        isLast ? "" : "border-b border-gray-50"
-      }`}
-    >
-      <View
-        className={`w-8 h-8 rounded-lg items-center justify-center ${rankBadgeStyle.bg}`}
-      >
-        <Text className={`text-[12px] font-extrabold ${rankBadgeStyle.text}`}>
-          {rank}
-        </Text>
-      </View>
-
-      <View className="flex-1 min-w-0">
-        <Text
-          className="text-[13.5px] font-extrabold text-gray-900"
-          numberOfLines={1}
-        >
-          {product.productName}
-        </Text>
-        <Text className="text-[11.5px] text-gray-500 mt-0.5">
-          {product.totalQuantitySold} sold · {compactCurrency(product.unitPrice)} each
-          {product.category ? ` · ${product.category}` : ""}
-        </Text>
-      </View>
-
-      <View className="items-end">
-        <Text
-          className="text-[13.5px] text-gray-900"
-          style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-        >
-          {compactCurrency(productRevenue)}
-        </Text>
-        <Text className="text-[10px] text-gray-400 font-bold uppercase tracking-wide">
-          revenue
-        </Text>
-      </View>
+    <View className="items-center" style={{ paddingVertical: compact ? 14 : 40, paddingHorizontal: 24 }}>
+      <Ionicons name={icon} size={22} color="#94a3b8" />
+      <Text style={[BODY_TEXT, { color: "#334155", marginTop: 10 }]}>{title}</Text>
+      <Text style={[META_TEXT, { marginTop: 4, textAlign: "center", maxWidth: 260 }]}>{body}</Text>
     </View>
   );
 }

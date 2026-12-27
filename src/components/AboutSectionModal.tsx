@@ -17,7 +17,11 @@ export default function AboutSectionModal({
   initialTitle,
   initialBody,
 }: Props) {
-  const { updateVendorSettings, storeData, loading } = useVendor();
+  const { updateVendorSettings, storeData } = useVendor();
+  // Local save state. The context's `loading` flag is global and flips
+  // on every vendor refetch, which made this button spin while another
+  // editor (or the home screen) was busy.
+  const [saving, setSaving] = useState(false);
   const [heading, setHeading] = useState("");
   const [subheading, setSubheading] = useState("");
 
@@ -35,7 +39,8 @@ export default function AboutSectionModal({
   }, [visible, initialTitle, initialBody]);
 
   const handleSave = async () => {
-    if (!storeData) return;
+    if (!storeData || saving) return;
+    setSaving(true);
     try {
       const updatedStoreFrontJson = {
         ...storeData.storeFrontJson,
@@ -46,6 +51,8 @@ export default function AboutSectionModal({
       onClose();
     } catch (e) {
       console.error("Failed to save about section:", e);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -56,7 +63,7 @@ export default function AboutSectionModal({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="About Us Content"
+      title="About us"
       subtitle="Tell your story — visitors trust stores that feel human"
       height="92%"
     >
@@ -82,8 +89,8 @@ export default function AboutSectionModal({
             disabledIconTint="#d1d5db"
             style={{ backgroundColor: "transparent" }}
           />
-          <View className="bg-blue-50 px-4 py-1.5 border-t border-gray-100 items-center">
-            <Text className="text-[10px] font-bold text-blue-600 uppercase tracking-[1.5px]">
+          <View className="bg-slate-50 px-4 py-1.5 border-t border-gray-100 items-center">
+            <Text className="text-[11px] font-semibold text-slate-500">
               Formatting · {activeEditor === "heading" ? "Heading" : "Description"}
             </Text>
           </View>
@@ -93,7 +100,7 @@ export default function AboutSectionModal({
           className="flex-1 px-5 pt-4"
           keyboardShouldPersistTaps="handled"
         >
-          <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2">
+          <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px] mb-2">
             Heading
           </Text>
           <View
@@ -117,7 +124,7 @@ export default function AboutSectionModal({
             />
           </View>
 
-          <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2">
+          <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px] mb-2">
             Description
           </Text>
           <View
@@ -145,7 +152,7 @@ export default function AboutSectionModal({
         <BottomSheetFooter
           onCancel={onClose}
           onSave={handleSave}
-          loading={loading}
+          loading={saving}
         />
       </View>
     </BottomSheet>

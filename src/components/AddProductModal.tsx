@@ -67,9 +67,9 @@ interface Props {
   initialDraft?: ProductDraft | null;
 }
 
-const SECTION_LABEL =
-  "text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-3 mt-1";
-const FIELD_LABEL = "text-[13px] font-semibold text-gray-700 mb-2";
+// Sentence-case section title, same voice as every other screen.
+const SECTION_LABEL = "text-[13px] font-semibold text-slate-500 mb-3 mt-1";
+const FIELD_LABEL = "text-[13px] font-semibold text-slate-700 mb-2";
 
 import VariantTypeBuilder, {
   type VariantTypeDraft,
@@ -1296,55 +1296,63 @@ export default function AddProductModal({
     >
       <SafeAreaView className="flex-1 bg-gray-50" edges={["top"]}>
         <View className="flex-1">
-          {/* Premium header */}
-            <View className="bg-white px-5 pt-2 pb-4 border-b border-gray-100">
+          {/* Header: title, plain-text Drafts, close. */}
+            <View className="bg-white px-5 pt-2 pb-3 border-b border-gray-100">
               <View className="items-center pb-2">
-                <View className="w-10 h-[5px] bg-gray-200 rounded-full" />
+                <View className="w-9 h-[4px] bg-gray-200 rounded-full" />
               </View>
-              <View className="flex-row items-start justify-between">
-                <View className="flex-1 pr-3">
-                  <Text className="text-[18px] font-extrabold text-gray-900 tracking-tight">
-                    {mode === "edit" ? "Edit Product" : "Add New Product"}
-                  </Text>
-                  <Text className="text-[12.5px] text-gray-500 mt-0.5">
-                    {mode === "edit"
-                      ? "Update your product details"
-                      : "Showcase your product to customers"}
-                  </Text>
-                </View>
-                <View className="flex-row items-center gap-2">
+              <View className="flex-row items-center justify-between">
+                <Text
+                  className="flex-1 pr-3"
+                  style={{
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 18,
+                    color: "#0f172a",
+                    letterSpacing: -0.4,
+                  }}
+                >
+                  {mode === "edit" ? "Edit product" : "Add new product"}
+                </Text>
+                <View className="flex-row items-center">
                   {mode === "add" && (
                     <Pressable
                       onPress={() => {
                         haptic();
                         setDraftsSheetOpen(true);
                       }}
-                      className="h-9 px-3 rounded-full bg-blue-50 border border-blue-100 flex-row items-center gap-1.5 active:bg-blue-100"
+                      className="h-9 px-2 flex-row items-center active:opacity-60"
                       hitSlop={6}
                     >
-                      <Ionicons
-                        name="document-text-outline"
-                        size={13}
-                        color="#1d4ed8"
-                      />
-                      <Text className="text-[12px] font-extrabold text-blue-700">
+                      <Text
+                        style={{
+                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          fontSize: 14,
+                          color: "#0f172a",
+                          letterSpacing: -0.2,
+                        }}
+                      >
                         Drafts
                       </Text>
                       {draftCount > 0 && (
-                        <View className="bg-blue-600 min-w-[16px] h-[16px] px-1 rounded-full items-center justify-center">
-                          <Text className="text-white text-[10px] font-extrabold">
-                            {draftCount}
-                          </Text>
-                        </View>
+                        <Text
+                          style={{
+                            fontFamily: "PlusJakartaSans_600SemiBold",
+                            fontSize: 14,
+                            color: "#94a3b8",
+                            marginLeft: 4,
+                          }}
+                        >
+                          {draftCount}
+                        </Text>
                       )}
                     </Pressable>
                   )}
                   <Pressable
                     onPress={onClose}
-                    className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center active:bg-gray-200"
+                    className="w-9 h-9 rounded-full items-center justify-center active:bg-gray-100 ml-1"
                     hitSlop={6}
                   >
-                    <Ionicons name="close" size={18} color="#374151" />
+                    <Ionicons name="close" size={20} color="#0f172a" />
                   </Pressable>
                 </View>
               </View>
@@ -1399,8 +1407,8 @@ export default function AddProductModal({
                                 style={{ width: "100%", height: "100%" }}
                               />
                               {isPrimary && (
-                                <View className="absolute top-2 left-2 bg-gray-900/85 px-2 py-0.5 rounded-full">
-                                  <Text className="text-[9px] font-extrabold text-white tracking-wide uppercase">
+                                <View className="absolute top-2 left-2 bg-gray-900/80 px-2 py-0.5 rounded-md">
+                                  <Text className="text-[10px] font-semibold text-white">
                                     Cover
                                   </Text>
                                 </View>
@@ -1457,24 +1465,23 @@ export default function AddProductModal({
               )}
 
               {/* PRODUCT DETAILS */}
-              <Text className={SECTION_LABEL}>Product Details</Text>
+              <Text className={SECTION_LABEL}>Product details</Text>
 
               <Text className={FIELD_LABEL}>
                 Name <Text className="text-rose-500">*</Text>
               </Text>
               <View
-                className={`flex-row items-center bg-white rounded-2xl px-4 h-12 mb-1 border ${
+                className={`flex-row items-center bg-white rounded-xl px-4 h-12 mb-1 border ${
                   errors.productName ? "border-rose-300" : "border-gray-200"
                 }`}
               >
-                <Ionicons name="pricetag-outline" size={16} color="#9ca3af" />
                 <TextInput
                   value={productName}
                   onChangeText={(text) => {
                     setProductName(text);
                     clearError("productName");
                   }}
-                  className="flex-1 ml-3 text-[15px] text-gray-900 h-full"
+                  className="flex-1 text-[15px] text-gray-900 h-full"
                   placeholder="e.g. Premium Hair Bonnet"
                   placeholderTextColor="#9ca3af"
                 />
@@ -1495,11 +1502,9 @@ export default function AddProductModal({
                   Category
                 </Text>
                 {!canUseCategories && (
-                  <View className="flex-row items-center gap-0.5 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
-                    <Ionicons name="lock-closed" size={9} color="#b45309" />
-                    <Text className="text-[9px] font-extrabold text-amber-800 tracking-wide uppercase">
-                      Upgrade
-                    </Text>
+                  <View className="flex-row items-center gap-1">
+                    <Ionicons name="lock-closed-outline" size={11} color="#94a3b8" />
+                    <Text className="text-[12px] font-semibold text-slate-400">Upgrade</Text>
                   </View>
                 )}
               </View>
@@ -1522,19 +1527,14 @@ export default function AddProductModal({
                       }
                       setCategoryPickerOpen(true);
                     }}
-                    className={`flex-row items-center rounded-2xl px-4 h-12 mb-5 border ${
+                    className={`flex-row items-center rounded-xl px-4 h-12 mb-5 border ${
                       canUseCategories
                         ? "bg-white border-gray-200 active:bg-gray-50"
                         : "bg-gray-50 border-gray-100"
                     }`}
                   >
-                    <Ionicons
-                      name="folder-open-outline"
-                      size={16}
-                      color={canUseCategories ? "#9ca3af" : "#cbd5e1"}
-                    />
                     <Text
-                      className={`flex-1 ml-3 text-[15px] ${
+                      className={`flex-1 text-[15px] ${
                         !canUseCategories
                           ? "text-gray-400"
                           : selectedCategory
@@ -1573,7 +1573,7 @@ export default function AddProductModal({
               })()}
 
               {/* PRICING */}
-              <Text className={SECTION_LABEL}>Pricing & Stock</Text>
+              <Text className={SECTION_LABEL}>Pricing and stock</Text>
 
               <View className="flex-row gap-3">
                 <View className="flex-1">
@@ -1581,11 +1581,11 @@ export default function AddProductModal({
                     Price <Text className="text-rose-500">*</Text>
                   </Text>
                   <View
-                    className={`flex-row items-center bg-white rounded-2xl px-4 h-12 border ${
+                    className={`flex-row items-center bg-white rounded-xl px-4 h-12 border ${
                       errors.price ? "border-rose-300" : "border-gray-200"
                     }`}
                   >
-                    <Text className="text-[15px] font-bold text-gray-500 mr-2">
+                    <Text className="text-[15px] font-semibold text-slate-400 mr-2">
                       ₦
                     </Text>
                     <TextInput
@@ -1612,20 +1612,19 @@ export default function AddProductModal({
                     Stock <Text className="text-rose-500">*</Text>
                   </Text>
                   <View
-                    className={`flex-row items-center bg-white rounded-2xl px-4 h-12 border ${
+                    className={`flex-row items-center bg-white rounded-xl px-4 h-12 border ${
                       errors.stockQuantity
                         ? "border-rose-300"
                         : "border-gray-200"
                     }`}
                   >
-                    <Ionicons name="cube-outline" size={16} color="#9ca3af" />
                     <TextInput
                       value={stockQuantity}
                       onChangeText={(text) => {
                         setStockQuantity(text.replace(/[^0-9]/g, ""));
                         clearError("stockQuantity");
                       }}
-                      className="flex-1 ml-2 text-[15px] text-gray-900 h-full"
+                      className="flex-1 text-[15px] text-gray-900 h-full"
                       placeholder="0"
                       placeholderTextColor="#9ca3af"
                       keyboardType="number-pad"
@@ -1646,8 +1645,8 @@ export default function AddProductModal({
               {costPriceEnabled && (
                 <View className="mt-4">
                   <Text className={FIELD_LABEL}>Cost price</Text>
-                  <View className="flex-row items-center bg-white rounded-2xl px-4 h-12 border border-gray-200">
-                    <Text className="text-[15px] font-bold text-gray-500 mr-2">
+                  <View className="flex-row items-center bg-white rounded-xl px-4 h-12 border border-gray-200">
+                    <Text className="text-[15px] font-semibold text-slate-400 mr-2">
                       ₦
                     </Text>
                     <TextInput
@@ -1786,7 +1785,7 @@ export default function AddProductModal({
               {/* DESCRIPTION */}
               <Text className={SECTION_LABEL}>Description</Text>
               <View
-                className={`bg-white rounded-2xl px-4 py-3 border ${
+                className={`bg-white rounded-xl px-4 py-3 border ${
                   errors.productDescription
                     ? "border-rose-300"
                     : "border-gray-200"
@@ -2001,9 +2000,9 @@ export default function AddProductModal({
               <View className="h-5" />
 
               {/* FEATURES */}
-              <Text className={SECTION_LABEL}>Key Features</Text>
+              <Text className={SECTION_LABEL}>Key features</Text>
               <View className="flex-row items-center mb-3">
-                <View className="flex-1 flex-row items-center bg-white rounded-2xl px-4 h-12 mr-2 border border-gray-200">
+                <View className="flex-1 flex-row items-center bg-white rounded-xl px-4 h-12 mr-2 border border-gray-200">
                   <Ionicons name="sparkles-outline" size={16} color="#9ca3af" />
                   <TextInput
                     value={currentFeature}
@@ -2024,7 +2023,7 @@ export default function AddProductModal({
               </View>
 
               {features.length === 0 ? (
-                <View className="bg-gray-50 border border-dashed border-gray-200 rounded-2xl px-4 py-3 flex-row items-start gap-2">
+                <View className="bg-gray-50 border border-dashed border-gray-200 rounded-xl px-4 py-3 flex-row items-start gap-2">
                   <Ionicons name="bulb-outline" size={14} color="#94a3b8" />
                   <Text className="text-[12px] text-gray-500 italic flex-1 leading-[18px]">
                     Highlight what makes this product stand out — materials,
@@ -2036,7 +2035,7 @@ export default function AddProductModal({
                   {features.map((feature, index) => (
                     <View
                       key={`${feature}-${index}`}
-                      className="flex-row items-center bg-white rounded-2xl px-4 py-3 mb-2 border border-gray-100"
+                      className="flex-row items-center bg-white rounded-xl px-4 py-3 mb-2 border border-gray-100"
                     >
                       <View className="w-6 h-6 rounded-full bg-emerald-50 items-center justify-center mr-3">
                         <Ionicons
@@ -2065,7 +2064,9 @@ export default function AddProductModal({
               )}
             </KeyboardScreen>
 
-            {/* Sticky footer */}
+            {/* Sticky footer: one row. Draft is a text action, the
+                primary is the only filled button. Close lives in the
+                header, so there is no Cancel here. */}
             <View
               className="px-5 pt-3 pb-7 border-t border-gray-100 bg-white"
               style={{
@@ -2076,66 +2077,64 @@ export default function AddProductModal({
                 elevation: 6,
               }}
             >
-              {mode === "add" && (
-                <Pressable
-                  onPress={handleSaveDraft}
-                  disabled={loading || savingDraft}
-                  className="h-11 rounded-2xl border border-blue-200 bg-blue-50 items-center justify-center flex-row gap-2 mb-2.5 active:bg-blue-100"
-                >
-                  {savingDraft ? (
-                    <ActivityIndicator size="small" color="#1d4ed8" />
-                  ) : (
-                    <Ionicons name="bookmark-outline" size={14} color="#1d4ed8" />
-                  )}
-                  <Text className="text-blue-700 font-extrabold text-[13.5px]">
-                    {savingDraft ? "Saving draft…" : "Save as draft"}
-                  </Text>
-                </Pressable>
-              )}
               <View className="flex-row items-center gap-3">
-              <Pressable
-                onPress={onClose}
-                disabled={loading}
-                className="flex-1 h-12 rounded-2xl border border-gray-200 items-center justify-center bg-white active:bg-gray-50"
-              >
-                <Text className="text-gray-900 font-semibold text-[15px]">
-                  Cancel
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={handleSave}
-                disabled={loading}
-                className={`flex-1 h-12 rounded-2xl items-center justify-center flex-row gap-2 ${
-                  loading ? "bg-blue-300" : "bg-blue-600"
-                }`}
-                style={{
-                  shadowColor: "#2563eb",
-                  shadowOffset: { width: 0, height: 4 },
-                  shadowOpacity: loading ? 0 : 0.25,
-                  shadowRadius: 8,
-                  elevation: 4,
-                }}
-              >
-                {loading ? (
-                  <>
-                    <ActivityIndicator size="small" color="#fff" />
-                    <Text className="text-white font-bold text-[15px]">
-                      {mode === "edit" ? "Updating…" : "Creating…"}
+                {mode === "add" && (
+                  <Pressable
+                    onPress={handleSaveDraft}
+                    disabled={loading || savingDraft}
+                    className="h-12 px-4 rounded-xl items-center justify-center flex-row gap-2 border border-gray-200 bg-white active:bg-gray-50"
+                    style={{ flex: 1 }}
+                  >
+                    {savingDraft ? (
+                      <ActivityIndicator size="small" color="#0f172a" />
+                    ) : null}
+                    <Text
+                      style={{
+                        fontFamily: "PlusJakartaSans_600SemiBold",
+                        fontSize: 15,
+                        color: "#0f172a",
+                        letterSpacing: -0.2,
+                      }}
+                    >
+                      {savingDraft ? "Saving…" : "Save draft"}
                     </Text>
-                  </>
-                ) : (
-                  <>
-                    <Ionicons
-                      name={mode === "edit" ? "save-outline" : "sparkles"}
-                      size={16}
-                      color="white"
-                    />
-                    <Text className="text-white font-bold text-[15px]">
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={handleSave}
+                  disabled={loading}
+                  className={`h-12 rounded-xl items-center justify-center flex-row gap-2 ${
+                    loading ? "bg-blue-300" : "bg-blue-600 active:bg-blue-700"
+                  }`}
+                  style={{ flex: mode === "add" ? 1.5 : 1 }}
+                >
+                  {loading ? (
+                    <>
+                      <ActivityIndicator size="small" color="#fff" />
+                      <Text
+                        style={{
+                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          fontSize: 15,
+                          color: "#ffffff",
+                          letterSpacing: -0.2,
+                        }}
+                      >
+                        {mode === "edit" ? "Saving…" : "Creating…"}
+                      </Text>
+                    </>
+                  ) : (
+                    <Text
+                      style={{
+                        fontFamily: "PlusJakartaSans_600SemiBold",
+                        fontSize: 15,
+                        color: "#ffffff",
+                        letterSpacing: -0.2,
+                      }}
+                    >
                       {mode === "edit" ? "Save changes" : "Create product"}
                     </Text>
-                  </>
-                )}
-              </Pressable>
+                  )}
+                </Pressable>
               </View>
             </View>
           </View>

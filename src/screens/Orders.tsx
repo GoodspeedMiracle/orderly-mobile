@@ -5,6 +5,7 @@ import {
   RefreshControl,
   Platform,
   ScrollView,
+  StyleSheet,
 } from "react-native";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { useNavigation } from "@react-navigation/native";
@@ -19,7 +20,7 @@ import { useOrders, ORDERS_PAGE_SIZE } from "../hooks/useOrders";
 import { OrdersListSkeleton } from "../components/OrderRowSkeleton";
 import { prefetchImage } from "../components/AppImage";
 import { ScreenHeader } from "../components/ScreenHeader";
-import { OrderChannelBadge } from "../components/OrderChannelBadge";
+import { resolveChannel } from "../lib/orderChannels";
 import { Pagination } from "../components/Pagination";
 import { ListSearchBar } from "../components/ListSearchBar";
 import { formatRelativeTime } from "../lib/format";
@@ -54,28 +55,10 @@ const mapStatus = (order: Pick<Order, "status" | "orderStatus">): UIStatus => {
   }
 };
 
-const STATUS_STYLES: Record<
-  UIStatus,
-  { dot: string; text: string; bg: string; border: string }
-> = {
-  Paid: {
-    dot: "bg-emerald-500",
-    text: "text-emerald-700",
-    bg: "bg-emerald-50",
-    border: "border-emerald-100",
-  },
-  Pending: {
-    dot: "bg-amber-500",
-    text: "text-amber-700",
-    bg: "bg-amber-50",
-    border: "border-amber-100",
-  },
-  Shipped: {
-    dot: "bg-violet-500",
-    text: "text-violet-700",
-    bg: "bg-violet-50",
-    border: "border-violet-100",
-  },
+const STATUS_STYLES: Record<UIStatus, { dot: string }> = {
+  Paid: { dot: "#059669" },
+  Pending: { dot: "#d97706" },
+  Shipped: { dot: "#7c3aed" },
 };
 
 const getDateGroup = (date: string) => {
@@ -85,8 +68,8 @@ const getDateGroup = (date: string) => {
     (today.getTime() - created.getTime()) / (1000 * 60 * 60 * 24);
   if (diffDays < 1) return "Today";
   if (diffDays < 2) return "Yesterday";
-  if (diffDays < 7) return "This Week";
-  if (diffDays < 30) return "This Month";
+  if (diffDays < 7) return "This week";
+  if (diffDays < 30) return "This month";
   return "Earlier";
 };
 
@@ -100,19 +83,21 @@ const getInitials = (name: string): string => {
   );
 };
 
-const AVATAR_COLORS = [
-  "#2563eb",
-  "#059669",
-  "#dc2626",
-  "#7c3aed",
-  "#ea580c",
-  "#db2777",
-  "#0d9488",
-  "#9333ea",
-  "#ca8a04",
+// Monogram tints: a soft wash behind a darker letterform of the same
+// hue. Solid saturated discs fought the status colours for attention.
+const AVATAR_COLORS: Array<{ bg: string; fg: string }> = [
+  { bg: "#e0ecff", fg: "#1d4ed8" },
+  { bg: "#d9f5ea", fg: "#047857" },
+  { bg: "#fde8e8", fg: "#b91c1c" },
+  { bg: "#ece8ff", fg: "#6d28d9" },
+  { bg: "#ffe9dc", fg: "#c2410c" },
+  { bg: "#fde4f0", fg: "#be185d" },
+  { bg: "#d8f3f1", fg: "#0f766e" },
+  { bg: "#f0e6ff", fg: "#7e22ce" },
+  { bg: "#fbf1cf", fg: "#a16207" },
 ];
 
-const getAvatarColor = (name: string): string => {
+const getAvatarColor = (name: string): { bg: string; fg: string } => {
   if (!name) return AVATAR_COLORS[0];
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -124,84 +109,125 @@ const getAvatarColor = (name: string): string => {
 interface OrderRowProps {
   order: Order;
   onPress: () => void;
+  /** Hairline above the row, inset to the text column. First row in a
+   *  section omits it. */
+  divider: boolean;
 }
 
-function OrderRow({ order, onPress }: OrderRowProps) {
+const META_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 12,
+  color: "#94a3b8",
+  letterSpacing: -0.1,
+} as const;
+
+function formatRowAmount(n: number): string {
+  return `₦${n.toLocaleString("en-US", {
+    minimumFractionDigits: Number.isInteger(n) ? 0 : 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function OrderRow({ order, onPress, divider }: OrderRowProps) {
   const status = mapStatus(order);
   const statusStyle = STATUS_STYLES[status];
   const initials = getInitials(order.buyerName);
-  const avatarColor = getAvatarColor(order.buyerName);
+  const avatar = getAvatarColor(order.buyerName);
   const itemsCount = order.catalogItems?.length ?? 0;
+  const channel = resolveChannel(order.channel);
 
   return (
     <Pressable
       onPress={onPress}
-      className="bg-white rounded-2xl px-4 py-3.5 mb-2 border border-gray-100 active:bg-gray-50"
-      style={{
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-        elevation: 1,
-      }}
+      className="active:bg-gray-50"
+      style={{ paddingLeft: 16, paddingRight: 16 }}
     >
-      <View className="flex-row items-center">
+      <View
+        className="flex-row items-center"
+        style={{
+          paddingVertical: 14,
+          borderTopWidth: divider ? StyleSheet.hairlineWidth : 0,
+          borderTopColor: "rgba(15, 23, 42, 0.10)",
+        }}
+      >
         <View
-          className="w-11 h-11 rounded-full items-center justify-center mr-3"
-          style={{ backgroundColor: avatarColor }}
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            backgroundColor: avatar.bg,
+            alignItems: "center",
+            justifyContent: "center",
+            marginRight: 12,
+          }}
         >
-          <Text className="text-white font-bold text-[13px]">{initials}</Text>
+          <Text
+            style={{
+              fontFamily: "PlusJakartaSans_700Bold",
+              fontSize: 13,
+              color: avatar.fg,
+              letterSpacing: 0.2,
+            }}
+          >
+            {initials}
+          </Text>
         </View>
 
+        {/* Left column shrinks; right column keeps its intrinsic width.
+            Each meta line is a single Text so it truncates as a unit
+            instead of sliding under the right column. */}
         <View className="flex-1 min-w-0">
-          <View className="flex-row items-center justify-between mb-0.5">
+          <View className="flex-row items-center justify-between">
             <Text
-              className="font-bold text-gray-900 text-[15px] flex-1 mr-2"
               numberOfLines={1}
+              style={{
+                flex: 1,
+                marginRight: 12,
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 15,
+                color: "#0f172a",
+                letterSpacing: -0.2,
+              }}
             >
               {order.buyerName || "Customer"}
             </Text>
-            <Text className="font-bold text-gray-900 text-[15px]">
-              ₦{order.totalPrice.toLocaleString()}
+            <Text
+              style={{
+                flexShrink: 0,
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 15,
+                color: "#0f172a",
+                letterSpacing: -0.2,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {formatRowAmount(order.totalPrice)}
             </Text>
           </View>
 
-          <View className="flex-row items-center justify-between">
-            <View className="flex-row items-center flex-1 min-w-0">
-              <Text className="text-[12px] text-gray-500 font-medium">
-                #{order.orderNumber}
-              </Text>
-              <Text className="text-[12px] text-gray-300 mx-1.5">·</Text>
-              <Text className="text-[12px] text-gray-500" numberOfLines={1}>
-                {formatRelativeTime(order.createdAt)}
-              </Text>
-              {itemsCount > 0 && (
-                <>
-                  <Text className="text-[12px] text-gray-300 mx-1.5">·</Text>
-                  <Text className="text-[12px] text-gray-500">
-                    {itemsCount} {itemsCount === 1 ? "item" : "items"}
-                  </Text>
-                </>
-              )}
-            </View>
+          <View className="flex-row items-center justify-between" style={{ marginTop: 3 }}>
+            <Text numberOfLines={1} ellipsizeMode="tail" style={[META_TEXT, { flex: 1, marginRight: 12 }]}>
+              {formatRelativeTime(order.createdAt)}
+              {itemsCount > 0 ? `  ·  ${itemsCount} ${itemsCount === 1 ? "item" : "items"}` : ""}
+              {channel ? "  ·  " : ""}
+              {channel ? (
+                <Ionicons name={channel.icon} size={11} color={channel.accent} />
+              ) : null}
+              {channel ? ` ${channel.short}` : ""}
+              {`  ·  #${order.orderNumber}`}
+            </Text>
 
-            <View className="flex-row items-center gap-1.5 ml-2">
-              {/* Channel tag — only renders for vendor-logged offline
-                  orders. Storefront orders fall through to just the
-                  status pill, keeping the row clean. */}
-              <OrderChannelBadge channel={order.channel} />
+            <View className="flex-row items-center" style={{ flexShrink: 0 }}>
               <View
-                className={`flex-row items-center gap-1.5 px-2 py-0.5 rounded-full border ${statusStyle.bg} ${statusStyle.border}`}
-              >
-                <View
-                  className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`}
-                />
-                <Text
-                  className={`text-[10px] font-bold ${statusStyle.text}`}
-                >
-                  {status}
-                </Text>
-              </View>
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: statusStyle.dot,
+                  marginRight: 6,
+                }}
+              />
+              <Text style={[META_TEXT, { color: "#475569" }]}>{status}</Text>
             </View>
           </View>
         </View>
@@ -281,7 +307,7 @@ export default function Orders() {
       grouped[key].push(order);
     });
     // Stable display order regardless of map iteration.
-    const order = ["Today", "Yesterday", "This Week", "This Month", "Earlier"];
+    const order = ["Today", "Yesterday", "This week", "This month", "Earlier"];
     return order
       .filter((g) => grouped[g]?.length)
       .map((title) => ({ title, data: grouped[title] }));
@@ -352,8 +378,15 @@ export default function Orders() {
       }}
     >
       <View className="flex-row items-center justify-between mb-1">
-        <Text className="text-[12px] font-semibold text-gray-500 uppercase tracking-[1.2px]">
-          Total Orders
+        <Text
+          style={{
+            fontFamily: "PlusJakartaSans_600SemiBold",
+            fontSize: 13,
+            color: "#64748b",
+            letterSpacing: -0.1,
+          }}
+        >
+          Total orders
         </Text>
         <View className="bg-blue-50 w-9 h-9 rounded-full items-center justify-center">
           <Ionicons name="receipt-outline" size={18} color="#2563eb" />
@@ -550,17 +583,41 @@ export default function Orders() {
             EmptyState
           ) : (
             sections.map((section) => (
-              <View key={section.title} className="mt-3">
-                <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2 px-1">
+              <View key={section.title} className="mt-4">
+                <Text
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 13,
+                    color: "#64748b",
+                    letterSpacing: -0.1,
+                    marginBottom: 8,
+                    paddingHorizontal: 4,
+                  }}
+                >
                   {section.title}
                 </Text>
-                {section.data.map((order) => (
+                <View
+                  className="bg-white overflow-hidden"
+                  style={{
+                    borderRadius: 20,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: "rgba(15, 23, 42, 0.10)",
+                    shadowColor: "#0f172a",
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.03,
+                    shadowRadius: 8,
+                    elevation: 1,
+                  }}
+                >
+                {section.data.map((order, index) => (
                   <OrderRow
                     key={order.id}
                     order={order}
+                    divider={index > 0}
                     onPress={() => handleOrderTap(order)}
                   />
                 ))}
+                </View>
               </View>
             ))
           )}

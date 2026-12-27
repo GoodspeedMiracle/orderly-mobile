@@ -8,6 +8,8 @@ import {
   ViewStyle,
   Platform,
   KeyboardAvoidingView,
+  StyleSheet,
+  ActivityIndicator,
 } from "react-native";
 import Ionicons from "@expo/vector-icons/Ionicons";
 
@@ -75,7 +77,7 @@ export function BottomSheet({
             accessibilityLabel="Close"
           />
           <View
-            className="bg-white rounded-t-[28px] overflow-hidden"
+            className="bg-white rounded-t-[24px] overflow-hidden"
             style={[
               {
                 height: typeof height === "number" ? height : undefined,
@@ -92,17 +94,33 @@ export function BottomSheet({
           >
           {/* Drag handle */}
           <View className="items-center pt-2.5 pb-1">
-            <View className="w-10 h-[5px] bg-gray-200 rounded-full" />
+            <View className="w-9 h-[4px] bg-gray-200 rounded-full" />
           </View>
 
           {/* Header */}
-          <View className="flex-row items-start justify-between px-5 pt-3 pb-4 border-b border-gray-100">
+          <View className="flex-row items-center justify-between px-5 pt-2 pb-3 border-b border-gray-100">
             <View className="flex-1 pr-3">
-              <Text className="text-[18px] font-extrabold text-gray-900 tracking-tight">
+              <Text
+                style={{
+                  fontFamily: "PlusJakartaSans_700Bold",
+                  fontSize: 18,
+                  color: "#0f172a",
+                  letterSpacing: -0.4,
+                }}
+              >
                 {title}
               </Text>
               {subtitle ? (
-                <Text className="text-[12.5px] text-gray-500 mt-0.5 leading-[18px]">
+                <Text
+                  style={{
+                    fontFamily: "PlusJakartaSans_500Medium",
+                    fontSize: 12,
+                    color: "#94a3b8",
+                    letterSpacing: -0.1,
+                    marginTop: 2,
+                  }}
+                  numberOfLines={1}
+                >
                   {subtitle}
                 </Text>
               ) : null}
@@ -112,12 +130,12 @@ export function BottomSheet({
               {!hideClose && (
                 <Pressable
                   onPress={onClose}
-                  className="w-9 h-9 rounded-full bg-gray-100 items-center justify-center active:bg-gray-200"
+                  className="w-9 h-9 rounded-full items-center justify-center active:bg-gray-100"
                   hitSlop={6}
                   accessibilityRole="button"
                   accessibilityLabel="Close"
                 >
-                  <Ionicons name="close" size={18} color="#374151" />
+                  <Ionicons name="close" size={20} color="#0f172a" />
                 </Pressable>
               )}
             </View>
@@ -147,7 +165,7 @@ interface BottomSheetFooterProps {
 export function BottomSheetFooter({
   onCancel,
   onSave,
-  saveLabel = "Save Changes",
+  saveLabel = "Save changes",
   cancelLabel = "Cancel",
   loading,
   saveDisabled,
@@ -165,9 +183,22 @@ export function BottomSheetFooter({
     >
       <Pressable
         onPress={onCancel}
-        className="flex-1 h-12 rounded-2xl border border-gray-200 items-center justify-center bg-white active:bg-gray-50"
+        className="h-12 items-center justify-center bg-white active:bg-gray-50"
+        style={{
+          flex: 1,
+          borderRadius: 12,
+          borderWidth: StyleSheet.hairlineWidth,
+          borderColor: "rgba(15, 23, 42, 0.18)",
+        }}
       >
-        <Text className="text-gray-900 font-semibold text-[15px]">
+        <Text
+          style={{
+            fontFamily: "PlusJakartaSans_600SemiBold",
+            fontSize: 15,
+            color: "#0f172a",
+            letterSpacing: -0.2,
+          }}
+        >
           {cancelLabel}
         </Text>
       </Pressable>
@@ -180,24 +211,36 @@ export function BottomSheetFooter({
           void onSave();
         }}
         disabled={loading || saveDisabled}
-        className={`flex-1 h-12 rounded-2xl items-center justify-center ${
-          loading || saveDisabled ? "bg-blue-300" : "bg-blue-600"
+        className={`h-12 items-center justify-center ${
+          loading || saveDisabled ? "bg-blue-300" : "bg-blue-600 active:bg-blue-700"
         }`}
-        style={{
-          shadowColor: "#2563eb",
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: loading || saveDisabled ? 0 : 0.25,
-          shadowRadius: 8,
-          elevation: 4,
-        }}
+        style={{ flex: 1.5, borderRadius: 12 }}
       >
         {loading ? (
           <View className="flex-row items-center gap-2">
-            <Ionicons name="sync-outline" size={16} color="white" />
-            <Text className="text-white font-bold text-[15px]">Saving…</Text>
+            <ActivityIndicator size="small" color="#ffffff" />
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 15,
+                color: "#ffffff",
+                letterSpacing: -0.2,
+              }}
+            >
+              Saving…
+            </Text>
           </View>
         ) : (
-          <Text className="text-white font-bold text-[15px]">{saveLabel}</Text>
+          <Text
+            style={{
+              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontSize: 15,
+              color: "#ffffff",
+              letterSpacing: -0.2,
+            }}
+          >
+            {saveLabel}
+          </Text>
         )}
       </Pressable>
     </View>

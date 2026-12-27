@@ -26,7 +26,11 @@ export default function StoreLogoModal({
   onClose,
   initialLogo,
 }: Props) {
-  const { updateVendorSettings, storeData, loading } = useVendor();
+  const { updateVendorSettings, storeData } = useVendor();
+  // Local save state. The context's `loading` flag is global and flips
+  // on every vendor refetch, which made this button spin while another
+  // editor (or the home screen) was busy.
+  const [saving, setSaving] = useState(false);
   const [logo, setLogo] = useState<string | null>(null);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -109,12 +113,15 @@ export default function StoreLogoModal({
   };
 
   const handleSave = async () => {
-    if (!storeData) return;
+    if (!storeData || saving) return;
+    setSaving(true);
     try {
       await updateVendorSettings({ logoUrl: logo });
       onClose();
     } catch (e) {
       console.error("Failed to save logo:", e);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -122,14 +129,14 @@ export default function StoreLogoModal({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Store Logo"
+      title="Store logo"
       subtitle="Upload your brand mark — used across your storefront"
       height={520}
     >
       <View className="px-5 pt-4">
         <Pressable
           onPress={pickLogo}
-          className="rounded-3xl border border-dashed border-gray-200 bg-gray-50/70 items-center justify-center overflow-hidden"
+          className="rounded-2xl border border-dashed border-gray-200 bg-gray-50/70 items-center justify-center overflow-hidden"
           style={{ height: 220 }}
         >
           {uploadingLogo ? (
@@ -165,7 +172,7 @@ export default function StoreLogoModal({
             </View>
           ) : (
             <View className="items-center px-6">
-              <View className="w-16 h-16 rounded-2xl bg-blue-50 items-center justify-center mb-3">
+              <View className="w-16 h-16 rounded-2xl bg-slate-100 items-center justify-center mb-3">
                 <Ionicons name="cloud-upload-outline" size={28} color="#2563eb" />
               </View>
               <Text className="text-[15px] font-bold text-gray-900">
@@ -202,7 +209,7 @@ export default function StoreLogoModal({
       <BottomSheetFooter
         onCancel={onClose}
         onSave={handleSave}
-        loading={loading}
+        loading={saving}
       />
     </BottomSheet>
   );

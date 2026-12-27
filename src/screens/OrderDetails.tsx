@@ -8,6 +8,7 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
+  StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation, useRoute } from "@react-navigation/native";
@@ -31,6 +32,7 @@ import {
 } from "../api/vendor/vendor.api";
 import { CHANNELS } from "../lib/orderChannels";
 import { OrderActivity } from "../api/vendor/vendor.types";
+import { AlertDialog } from "../components/AlertDialog";
 import { useStaffPermissions } from "../hooks/useStaffPermissions";
 import { STAFF_PERMISSIONS } from "../lib/staffPermissions";
 import { formatRelativeTime, parseBackendDate } from "../lib/format";
@@ -193,6 +195,84 @@ const getPrevAction = (status: OrderStatus) => {
 };
 
 // Linear progression a healthy order moves through.
+// Shared card chrome, identical to the dashboard: one radius, one
+// hairline border, one faint shadow.
+const CARD_STYLE = {
+  borderRadius: 20,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: "rgba(15, 23, 42, 0.10)",
+  shadowColor: "#0f172a",
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.03,
+  shadowRadius: 8,
+  elevation: 1,
+} as const;
+const HAIRLINE = "rgba(15, 23, 42, 0.10)";
+
+// Quiet sentence-case section title shared with the dashboard.
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <Text
+      style={{
+        fontFamily: "PlusJakartaSans_600SemiBold",
+        fontSize: 13,
+        color: "#64748b",
+        letterSpacing: -0.1,
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+const META_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 12,
+  color: "#94a3b8",
+  letterSpacing: -0.1,
+} as const;
+const BODY_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 13,
+  color: "#475569",
+  letterSpacing: -0.1,
+} as const;
+const STRONG_TEXT = {
+  fontFamily: "PlusJakartaSans_600SemiBold",
+  fontSize: 14,
+  color: "#0f172a",
+  letterSpacing: -0.2,
+  fontVariant: ["tabular-nums"] as ("tabular-nums")[],
+} as const;
+
+// Splits "₦27,000.00" so the kobo can be set smaller and lighter.
+const splitMoney = (formatted: string) => {
+  const dot = formatted.lastIndexOf(".");
+  return dot === -1
+    ? { whole: formatted, minor: "" }
+    : { whole: formatted.slice(0, dot), minor: formatted.slice(dot) };
+};
+
+// Soft monogram tints: pale wash + darker letterform of the same hue.
+const AVATAR_TINTS: Array<{ bg: string; fg: string }> = [
+  { bg: "#e0ecff", fg: "#1d4ed8" },
+  { bg: "#d9f5ea", fg: "#047857" },
+  { bg: "#fde8e8", fg: "#b91c1c" },
+  { bg: "#ece8ff", fg: "#6d28d9" },
+  { bg: "#ffe9dc", fg: "#c2410c" },
+  { bg: "#fde4f0", fg: "#be185d" },
+  { bg: "#d8f3f1", fg: "#0f766e" },
+  { bg: "#f0e6ff", fg: "#7e22ce" },
+  { bg: "#fbf1cf", fg: "#a16207" },
+];
+const getAvatarTint = (name: string) => {
+  if (!name) return AVATAR_TINTS[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return AVATAR_TINTS[Math.abs(hash) % AVATAR_TINTS.length];
+};
+
 const STATUS_JOURNEY: OrderStatus[] = ["Pending", "Paid", "Shipped"];
 
 /**
@@ -247,19 +327,6 @@ const getInitials = (name: string): string => {
   );
 };
 
-const getAvatarColor = (name: string): string => {
-  if (!name) return "#2563eb"; 
-  const colors = [
-    "#2563eb", "#059669", "#dc2626", "#7c3aed", "#ea580c", 
-    "#db2777", "#0d9488", "#9333ea", "#ca8a04", 
-  ];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return colors[Math.abs(hash) % colors.length];
-};
-
 export default function OrderDetailsScreen() {
    const toast = useToast();
 
@@ -297,6 +364,11 @@ export default function OrderDetailsScreen() {
   // Disables the action buttons while a status-change request is in
   // flight so a double-tap doesn't fire two API calls.
   const [statusUpdating, setStatusUpdating] = useState(false);
+  // Server refusals and network failures surface in a dialog. A toast
+  // disappears in two seconds and sits under the bottom bar, which is
+  // how a vendor ends up tapping Mark as Paid, watching nothing
+  // happen, and never learning why.
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Two-step flow for confirming a manual payment:
   //   1. confirmManualPaidOpen — "Are you sure?" popover before we hit
@@ -356,6 +428,15 @@ export default function OrderDetailsScreen() {
   // stay locked (and the backend rejects edits/deletes on them). Edit
   // reuses the LogOrder form in edit mode; delete removes the entry.
   const isManualEntry = safeOrder.isManualEntry === true;
+
+  // Mirrors the server rule for /payment/confirm-payment: only money
+  // collected off-platform can be marked paid by hand. A card checkout
+  // the customer never finished is confirmed by Paystack, not here, so
+  // offering the button would only produce a refusal.
+  const canManuallyConfirm =
+    isManualPayment ||
+    !!storeData?.transferDirectlyToVendor ||
+    !!storeData?.whatsappCheckoutEnabled;
   const [deleting, setDeleting] = useState(false);
 
   const handleEditOrder = () => {
@@ -450,7 +531,7 @@ export default function OrderDetailsScreen() {
       return true;
     } catch (err: any) {
       setStatus(previous);
-      toast.show(err?.message || "Couldn't update the order", { type: "danger" });
+      setActionError(err?.message || "Couldn't update the order. Please try again.");
       return false;
     } finally {
       setStatusUpdating(false);
@@ -486,7 +567,7 @@ export default function OrderDetailsScreen() {
       refreshActivity();
     } catch (err: any) {
       setStatus(previous);
-      toast.show(err?.message || "Couldn't update the order", { type: "danger" });
+      setActionError(err?.message || "Couldn't update the order");
     } finally {
       setStatusUpdating(false);
     }
@@ -608,7 +689,7 @@ export default function OrderDetailsScreen() {
     openBuyerWhatsApp(message);
   };
 
-  const avatarColor = getAvatarColor(order.buyerName);
+  const avatarTint = getAvatarTint(order.buyerName);
   const initials = getInitials(order.buyerName);
   const tone = STATUS_TONE[status];
   const isPaid = status === "Paid" || status === "Shipped";
@@ -639,150 +720,182 @@ export default function OrderDetailsScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 140 }}
       >
-        {/* === BRANDED HERO === */}
+        {/* === HERO ===
+            Flat surface in the deep brand azure used on the dashboard.
+            Hierarchy from type alone: no decorative shapes, no pills. */}
         <View
-          className="mx-5 mt-4 mb-4 rounded-3xl overflow-hidden px-5 pt-5 pb-6"
-          style={{ backgroundColor: "#194eb8" }}
+          className="mx-5 mt-4 mb-4"
+          style={{
+            borderRadius: 20,
+            backgroundColor: "#0957a5",
+            paddingHorizontal: 20,
+            paddingTop: 18,
+            paddingBottom: 20,
+            shadowColor: "#0f172a",
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.1,
+            shadowRadius: 10,
+            elevation: 2,
+          }}
         >
-          {/* Decorative soft circle — same language as Home/LocationManagement. */}
-          <View
-            style={{
-              position: "absolute",
-              top: -40,
-              right: -40,
-              width: 140,
-              height: 140,
-              borderRadius: 70,
-              backgroundColor: "rgba(255,255,255,0.06)",
-            }}
-          />
-
-          <View className="flex-row items-start justify-between mb-2">
-            <View className="flex-1 pr-3">
-              <Text className="text-white/70 text-[10.5px] font-extrabold uppercase tracking-[1.4px]">
-                Order
-              </Text>
-              <Text className="text-white text-[18px] font-extrabold tracking-tight mt-0.5">
-                #{order.orderNumber}
-              </Text>
-            </View>
-
-            <View
-              className="flex-row items-center gap-1.5 bg-white/15 border border-white/20 rounded-full px-2.5 py-1"
+          <View className="flex-row items-center justify-between">
+            <Text
+              numberOfLines={1}
+              style={{
+                flex: 1,
+                marginRight: 12,
+                fontFamily: "PlusJakartaSans_500Medium",
+                fontSize: 13,
+                color: "rgba(255, 255, 255, 0.78)",
+                letterSpacing: -0.1,
+              }}
             >
-              <View className={`w-1.5 h-1.5 rounded-full ${tone.dot}`} />
-              <Text className="text-white text-[10.5px] font-extrabold tracking-wide uppercase">
+              Order #{order.orderNumber}
+            </Text>
+            <View className="flex-row items-center" style={{ flexShrink: 0 }}>
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: tone.accent === "#262826" ? "#c4b5fd" : "#ffffff",
+                  marginRight: 6,
+                }}
+              />
+              <Text
+                style={{
+                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontSize: 13,
+                  color: "#ffffff",
+                  letterSpacing: -0.1,
+                }}
+              >
                 {status}
               </Text>
             </View>
           </View>
 
-          <Text className="text-white/85 text-[28px] font-extrabold tracking-tight mt-3">
-            {formatNgn(order.totalPrice)}
-          </Text>
-          <View className="flex-row items-center flex-wrap gap-1.5 mt-1">
-            <Ionicons name="time-outline" size={13} color="rgba(255,255,255,0.7)" />
-            <Text className="text-white/70 text-[12px]">{formattedDate}</Text>
-            {/* Channel meta — only renders when the order was logged
-                offline. Reads from the same shared meta as the badge
-                so labels/colours stay consistent everywhere. */}
-            {orderChannelMeta && (
-              <>
-                <Text className="text-white/40 text-[12px]">·</Text>
-                <View
-                  className="flex-row items-center gap-1 px-2 py-0.5 rounded-full"
+          {(() => {
+            const money = splitMoney(formatNgn(order.totalPrice));
+            return (
+              <View className="flex-row items-baseline" style={{ marginTop: 18 }}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
-                    backgroundColor: 'rgba(255,255,255,0.16)',
-                    borderWidth: 1,
-                    borderColor: 'rgba(255,255,255,0.20)',
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 34,
+                    lineHeight: 40,
+                    letterSpacing: -1.2,
+                    color: "#ffffff",
+                    fontVariant: ["tabular-nums"],
                   }}
                 >
-                  <Ionicons
-                    name={orderChannelMeta.icon}
-                    size={10}
-                    color="#ffffff"
-                  />
-                  <Text className="text-white text-[10.5px] font-extrabold tracking-wide">
-                    Logged via {orderChannelMeta.short}
+                  {money.whole}
+                </Text>
+                {!!money.minor && (
+                  <Text
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontSize: 17,
+                      lineHeight: 40,
+                      letterSpacing: -0.3,
+                      color: "rgba(255, 255, 255, 0.6)",
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {money.minor}
                   </Text>
-                </View>
-              </>
-            )}
-          </View>
+                )}
+              </View>
+            );
+          })()}
+
+          <Text
+            numberOfLines={1}
+            style={{
+              marginTop: 4,
+              fontFamily: "PlusJakartaSans_500Medium",
+              fontSize: 12,
+              color: "rgba(255, 255, 255, 0.72)",
+              letterSpacing: -0.1,
+            }}
+          >
+            {formattedDate}
+            {orderChannelMeta ? "  ·  " : ""}
+            {orderChannelMeta ? (
+              <Ionicons name={orderChannelMeta.icon} size={11} color="#ffffff" />
+            ) : null}
+            {orderChannelMeta ? ` Logged via ${orderChannelMeta.short}` : ""}
+          </Text>
         </View>
 
-        {/* === STATUS JOURNEY STEPPER === */}
+        {/* === STATUS JOURNEY STEPPER ===
+            Monochrome: done steps fill dark, the current step is a ring,
+            upcoming steps are hairline circles. Colour is reserved for
+            the status dot in the hero. */}
         {journeyIndex >= 0 && (
           <View className="px-5 mb-4">
             <View
-              className="bg-white border border-gray-100 rounded-2xl px-4 py-3.5"
-              style={{
-                shadowColor: "#0f172a",
-                shadowOffset: { width: 0, height: 1 },
-                shadowOpacity: 0.04,
-                shadowRadius: 6,
-                elevation: 1,
-              }}
+              className="bg-white"
+              style={[CARD_STYLE, { paddingHorizontal: 20, paddingVertical: 16 }]}
             >
-              <View className="flex-row items-center justify-between">
+              <View className="flex-row items-center">
                 {STATUS_JOURNEY.map((step, idx) => {
                   const isDone = idx < journeyIndex;
                   const isCurrent = idx === journeyIndex;
-                  const stepTone = STATUS_TONE[step];
                   return (
                     <React.Fragment key={step}>
-                      <View className="items-center" style={{ width: 56 }}>
+                      <View className="items-center" style={{ width: 64 }}>
                         <View
-                          className={`w-7 h-7 rounded-full items-center justify-center ${
-                            isCurrent
-                              ? stepTone.bg
-                              : isDone
-                              ? "bg-emerald-100"
-                              : "bg-gray-100"
-                          }`}
-                          style={
-                            isCurrent
-                              ? {
-                                  borderWidth: 2,
-                                  borderColor: stepTone.accent,
-                                }
-                              : undefined
-                          }
+                          style={{
+                            width: 22,
+                            height: 22,
+                            borderRadius: 11,
+                            alignItems: "center",
+                            justifyContent: "center",
+                            backgroundColor: isDone ? "#0f172a" : "#ffffff",
+                            borderWidth: isDone ? 0 : isCurrent ? 1.5 : StyleSheet.hairlineWidth,
+                            borderColor: isCurrent ? "#0f172a" : HAIRLINE,
+                          }}
                         >
                           {isDone ? (
-                            <Ionicons
-                              name="checkmark"
-                              size={14}
-                              color="#059669"
-                            />
+                            <Ionicons name="checkmark" size={13} color="#ffffff" />
                           ) : isCurrent ? (
                             <View
-                              className={`w-2 h-2 rounded-full ${stepTone.dot}`}
+                              style={{
+                                width: 7,
+                                height: 7,
+                                borderRadius: 3.5,
+                                backgroundColor: "#0f172a",
+                              }}
                             />
-                          ) : (
-                            <Text className="text-[10px] font-extrabold text-gray-400">
-                              {idx + 1}
-                            </Text>
-                          )}
+                          ) : null}
                         </View>
                         <Text
-                          className={`text-[12px] font-bold mt-1.5 tracking-wide ${
-                            isCurrent
-                              ? stepTone.text
-                              : isDone
-                              ? "text-emerald-700"
-                              : "text-gray-400"
-                          }`}
+                          style={{
+                            marginTop: 8,
+                            fontFamily: isCurrent
+                              ? "PlusJakartaSans_600SemiBold"
+                              : "PlusJakartaSans_500Medium",
+                            fontSize: 12,
+                            letterSpacing: -0.1,
+                            color: isDone || isCurrent ? "#0f172a" : "#94a3b8",
+                          }}
                         >
                           {step}
                         </Text>
                       </View>
                       {idx < STATUS_JOURNEY.length - 1 && (
                         <View
-                          className={`flex-1 h-px mx-1 ${
-                            idx < journeyIndex ? "bg-emerald-200" : "bg-gray-200"
-                          }`}
-                          style={{ marginTop: -16 }}
+                          style={{
+                            flex: 1,
+                            height: StyleSheet.hairlineWidth,
+                            marginHorizontal: 4,
+                            marginTop: -22,
+                            backgroundColor:
+                              idx < journeyIndex ? "rgba(15, 23, 42, 0.45)" : HAIRLINE,
+                          }}
                         />
                       )}
                     </React.Fragment>
@@ -795,106 +908,114 @@ export default function OrderDetailsScreen() {
 
         {/* === CUSTOMER === */}
         <View className="px-5 mb-4">
-          <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.2px] mb-2 pl-1">
-            Customer
-          </Text>
+          <View style={{ marginBottom: 8, paddingLeft: 4 }}><SectionTitle>Customer</SectionTitle></View>
 
           <View
-            className="bg-white rounded-2xl border border-gray-100 overflow-hidden"
-            style={{
-              shadowColor: "#0f172a",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.04,
-              shadowRadius: 10,
-              elevation: 2,
-            }}
+            className="bg-white overflow-hidden"
+            style={CARD_STYLE}
           >
-            <View className="px-4 py-4 flex-row items-center">
-              <View className="relative">
-                <View
-                  className="w-12 h-12 rounded-full items-center justify-center"
+            <View style={{ paddingHorizontal: 16, paddingTop: 16 }} className="flex-row items-center">
+              <View
+                style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 12,
+                  backgroundColor: avatarTint.bg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
                   style={{
-                    backgroundColor: avatarColor,
-                    shadowColor: avatarColor,
-                    shadowOffset: { width: 0, height: 4 },
-                    shadowOpacity: 0.3,
-                    shadowRadius: 8,
-                    elevation: 3,
+                    fontFamily: "PlusJakartaSans_700Bold",
+                    fontSize: 14,
+                    color: avatarTint.fg,
+                    letterSpacing: 0.2,
                   }}
                 >
-                  <Text className="text-white font-extrabold text-[15px]">
-                    {initials}
-                  </Text>
-                </View>
+                  {initials}
+                </Text>
               </View>
               <View className="flex-1 ml-3 min-w-0">
                 <Text
-                  className="text-[16px] font-extrabold text-gray-900 tracking-tight"
                   numberOfLines={1}
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 16,
+                    color: "#0f172a",
+                    letterSpacing: -0.3,
+                  }}
                 >
                   {order.buyerName}
                 </Text>
-                <View className="flex-row items-center gap-1 mt-0.5">
-                  <Ionicons
-                    name={
-                      order.fulfillmentType === "delivery"
-                        ? "bicycle"
-                        : "storefront-outline"
-                    }
-                    size={12}
-                    color="#64748b"
-                  />
-                  <Text className="text-[12px] text-gray-500 font-semibold">
-                    {order.fulfillmentType === "delivery"
-                      ? "Delivery order"
-                      : "Pickup order"}
-                  </Text>
-                </View>
+                <Text style={[META_TEXT, { marginTop: 2 }]}>
+                  {order.fulfillmentType === "delivery" ? "Delivery order" : "Pickup order"}
+                </Text>
               </View>
             </View>
 
-            {/* Quick actions — three icon pills, each with its own tint. */}
-            <View className="px-4 pb-4 flex-row gap-2">
-              <Pressable
-                onPress={handleCall}
-                className="flex-1 flex-row items-center justify-center gap-1.5 h-11 rounded-2xl bg-gray-50 border border-gray-100 active:bg-gray-100"
-              >
-                <Ionicons name="call" size={15} color="#374151" />
-                <Text className="text-[13px] font-extrabold text-gray-800">
-                  Call
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={handleWhatsApp}
-                className="flex-1 flex-row items-center justify-center gap-1.5 h-11 rounded-2xl bg-emerald-50 border border-emerald-100 active:bg-emerald-100"
-              >
-                <Ionicons name="logo-whatsapp" size={15} color="#059669" />
-                <Text className="text-[13px] font-extrabold text-emerald-700">
-                  WhatsApp
-                </Text>
-              </Pressable>
-              {order.buyerEmail ? (
+            {/* Contact actions: identical neutral buttons. Only the
+                WhatsApp glyph keeps its brand green. */}
+            <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 16 }} className="flex-row gap-2">
+              {(
+                [
+                  { key: "call", label: "Call", icon: "call-outline" as const, color: "#0f172a", onPress: handleCall },
+                  { key: "wa", label: "WhatsApp", icon: "logo-whatsapp" as const, color: "#16a34a", onPress: handleWhatsApp },
+                  ...(order.buyerEmail
+                    ? [{
+                        key: "mail",
+                        label: "Email",
+                        icon: "mail-outline" as const,
+                        color: "#0f172a",
+                        onPress: () =>
+                          Linking.openURL(`mailto:${order.buyerEmail}`).catch(() => {
+                            toast.show("Couldn't open email app", { type: "warning" });
+                          }),
+                      }]
+                    : []),
+                ]
+              ).map((btn) => (
                 <Pressable
-                  onPress={() =>
-                    Linking.openURL(`mailto:${order.buyerEmail}`).catch(() => {
-                      toast.show("Couldn't open email app", { type: "warning" });
-                    })
-                  }
-                  className="w-11 h-11 rounded-2xl items-center justify-center bg-blue-50 border border-blue-100 active:bg-blue-100"
+                  key={btn.key}
+                  onPress={btn.onPress}
+                  className="flex-1 flex-row items-center justify-center active:bg-gray-50"
+                  style={{
+                    height: 42,
+                    borderRadius: 12,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: "rgba(15, 23, 42, 0.18)",
+                    backgroundColor: "#ffffff",
+                    gap: 6,
+                  }}
                 >
-                  <Ionicons name="mail" size={15} color="#2563eb" />
+                  <Ionicons name={btn.icon} size={15} color={btn.color} />
+                  <Text
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontSize: 13,
+                      color: "#0f172a",
+                      letterSpacing: -0.1,
+                    }}
+                  >
+                    {btn.label}
+                  </Text>
                 </Pressable>
-              ) : null}
+              ))}
             </View>
 
             {/* Email row */}
             {order.buyerEmail ? (
-              <View className="px-4 py-3 border-t border-gray-100 flex-row items-center gap-2">
-                <Ionicons name="mail-outline" size={13} color="#94a3b8" />
-                <Text
-                  className="text-[12.5px] text-gray-600 flex-1"
-                  numberOfLines={1}
-                >
+              <View
+                className="flex-row items-center"
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: HAIRLINE,
+                }}
+              >
+                <Text style={[META_TEXT, { width: 56 }]}>Email</Text>
+                <Text numberOfLines={1} style={[BODY_TEXT, { flex: 1 }]}>
                   {order.buyerEmail}
                 </Text>
               </View>
@@ -902,25 +1023,26 @@ export default function OrderDetailsScreen() {
 
             {/* Delivery address */}
             {order.fulfillmentType === "delivery" ? (
-              <View className="px-4 py-3 border-t border-gray-100 bg-blue-50/30">
-                <View className="flex-row items-start gap-2">
-                  <View className="w-7 h-7 rounded-lg bg-blue-100 items-center justify-center mt-0.5">
-                    <Ionicons name="location" size={13} color="#2563eb" />
-                  </View>
-                  <View className="flex-1 min-w-0">
-                    <Text className="text-[10px] font-extrabold text-blue-700 uppercase tracking-[1px] mb-0.5">
-                      Delivery address
+              <View
+                className="flex-row items-start"
+                style={{
+                  paddingHorizontal: 16,
+                  paddingVertical: 12,
+                  borderTopWidth: StyleSheet.hairlineWidth,
+                  borderTopColor: HAIRLINE,
+                }}
+              >
+                <Text style={[META_TEXT, { width: 56, marginTop: 1 }]}>Deliver to</Text>
+                <View className="flex-1 min-w-0">
+                  <Text style={[BODY_TEXT, { color: "#0f172a", lineHeight: 19 }]}>
+                    {order.deliveryAddress}
+                  </Text>
+                  {(order.lga || order.state) && (
+                    <Text style={[META_TEXT, { marginTop: 2 }]}>
+                      {order.lga ? `${order.lga}, ` : ""}
+                      {order.state}
                     </Text>
-                    <Text className="text-[13px] text-gray-900 leading-[18px]">
-                      {order.deliveryAddress}
-                    </Text>
-                    {(order.lga || order.state) && (
-                      <Text className="text-[12px] text-gray-500 mt-0.5">
-                        {order.lga ? `${order.lga}, ` : ""}
-                        {order.state}
-                      </Text>
-                    )}
-                  </View>
+                  )}
                 </View>
               </View>
             ) : null}
@@ -938,9 +1060,7 @@ export default function OrderDetailsScreen() {
             <View className="flex-row items-center bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3.5">
               <Ionicons name="calendar" size={20} color="#d97706" />
               <View className="ml-3 flex-1 min-w-0">
-                <Text className="text-[10.5px] font-extrabold text-amber-700 uppercase tracking-[1.2px]">
-                  {dueDate.label}
-                </Text>
+                <Text style={[META_TEXT, { color: "#b45309" }]}>{dueDate.label}</Text>
                 <Text className="text-[17px] font-extrabold text-amber-950 tracking-tight mt-0.5">
                   {formatAnswerValue(dueDate)}
                 </Text>
@@ -952,36 +1072,36 @@ export default function OrderDetailsScreen() {
         {/* === ITEMS === */}
         <View className="px-5 mb-4">
           <View className="flex-row items-center justify-between mb-2 pl-1">
-            <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.2px]">
-              Items
+            <SectionTitle>Items</SectionTitle>
+            <Text style={META_TEXT}>
+              {order.catalogItems.length} {order.catalogItems.length === 1 ? "item" : "items"}
             </Text>
-            <View className="bg-gray-100 rounded-full px-2 py-0.5">
-              <Text className="text-[10.5px] font-extrabold text-gray-600">
-                {order.catalogItems.length}
-              </Text>
-            </View>
           </View>
 
           <View
-            className="bg-white rounded-2xl overflow-hidden border border-gray-100"
-            style={{
-              shadowColor: "#0f172a",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.04,
-              shadowRadius: 10,
-              elevation: 2,
-            }}
+            className="bg-white overflow-hidden"
+            style={CARD_STYLE}
           >
             {order.catalogItems.map((item: any, index: number) => (
               <View
                 key={item.id || index}
-                className={`px-4 py-3.5 flex-row ${
-                  index !== order.catalogItems.length - 1
-                    ? "border-b border-gray-50"
-                    : ""
-                }`}
+                className="px-4 py-3.5 flex-row"
+                style={{
+                  borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
+                  borderTopColor: HAIRLINE,
+                }}
               >
-                <View className="w-16 h-16 bg-gray-50 rounded-xl mr-3 overflow-hidden border border-gray-100">
+                <View
+                  className="mr-3 overflow-hidden"
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 12,
+                    backgroundColor: "#f1f5f9",
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: HAIRLINE,
+                  }}
+                >
                   <AppImage
                     uri={item.image}
                     style={{ width: "100%", height: "100%" }}
@@ -990,22 +1110,22 @@ export default function OrderDetailsScreen() {
 
                 <View className="flex-1 justify-center min-w-0">
                   <Text
-                    className="text-[14.5px] font-extrabold text-gray-900 tracking-tight mb-1"
                     numberOfLines={2}
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontSize: 14,
+                      color: "#0f172a",
+                      letterSpacing: -0.2,
+                      marginBottom: 3,
+                    }}
                   >
                     {item.name}
                   </Text>
                   <View className="flex-row items-center gap-1.5 flex-wrap">
-                    <View className="bg-gray-100 px-2 py-0.5 rounded-md">
-                      <Text className="text-[11px] font-extrabold text-gray-600">
-                        ×{item.quantity}
-                      </Text>
-                    </View>
+                    <Text style={META_TEXT}>Qty {item.quantity}</Text>
                     {item.size ? (
-                      <View className="bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-md">
-                        <Text className="text-[11px] font-extrabold text-violet-700">
-                          {item.size}
-                        </Text>
+                      <View style={{ backgroundColor: "#f1f5f9", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}>
+                        <Text style={[META_TEXT, { color: "#475569" }]}>{item.size}</Text>
                       </View>
                     ) : null}
                     {item.color ? (
@@ -1032,11 +1152,9 @@ export default function OrderDetailsScreen() {
                       (option: any, oi: number) => (
                         <View
                           key={`${option.type}-${option.value}-${oi}`}
-                          className="bg-violet-50 border border-violet-100 px-2 py-0.5 rounded-md"
+                          style={{ backgroundColor: "#f1f5f9", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 }}
                         >
-                          <Text className="text-[11px] font-extrabold text-violet-700">
-                            {option.value}
-                          </Text>
+                          <Text style={[META_TEXT, { color: "#475569" }]}>{option.value}</Text>
                         </View>
                       ),
                     )}
@@ -1068,13 +1186,9 @@ export default function OrderDetailsScreen() {
                 </View>
 
                 <View className="justify-center items-end pl-2">
-                  <Text className="text-[14.5px] font-extrabold text-gray-900 tracking-tight">
-                    {formatNgn(item.price * item.quantity)}
-                  </Text>
+                  <Text style={STRONG_TEXT}>{formatNgn(item.price * item.quantity)}</Text>
                   {item.quantity > 1 && (
-                    <Text className="text-[10.5px] text-gray-400 mt-0.5 font-semibold">
-                      {formatNgn(item.price)} ea
-                    </Text>
+                    <Text style={[META_TEXT, { marginTop: 2 }]}>{formatNgn(item.price)} each</Text>
                   )}
                 </View>
               </View>
@@ -1088,19 +1202,11 @@ export default function OrderDetailsScreen() {
             still reads correctly long after she edits the question. */}
         {(orderAnswers.length > 0 || order.customerNote) && (
           <View className="px-5 mb-4">
-            <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.2px] mb-2 pl-1">
-              From the customer
-            </Text>
+            <View style={{ marginBottom: 8, paddingLeft: 4 }}><SectionTitle>From the customer</SectionTitle></View>
 
             <View
-              className="bg-white rounded-2xl border border-gray-100 overflow-hidden px-4 py-3.5"
-              style={{
-                shadowColor: "#0f172a",
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.04,
-                shadowRadius: 8,
-                elevation: 1,
-              }}
+              className="bg-white overflow-hidden px-4 py-3.5"
+              style={CARD_STYLE}
             >
               {orderAnswers.map((answer: any, index: number) => (
                 <View
@@ -1136,100 +1242,105 @@ export default function OrderDetailsScreen() {
 
         {/* === PAYMENT SUMMARY === */}
         <View className="px-5 mb-4">
-          <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.2px] mb-2 pl-1">
-            Payment summary
-          </Text>
+          <View style={{ marginBottom: 8, paddingLeft: 4 }}><SectionTitle>Payment summary</SectionTitle></View>
 
           <View
-            className="bg-white rounded-2xl border border-gray-100 overflow-hidden"
-            style={{
-              shadowColor: "#0f172a",
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.04,
-              shadowRadius: 10,
-              elevation: 2,
-            }}
+            className="bg-white overflow-hidden"
+            style={CARD_STYLE}
           >
-            <View className="px-5 pt-4 pb-3">
-              <View className="flex-row items-center justify-between mb-2.5">
-                <Text className="text-[13px] text-gray-500">Subtotal</Text>
-                <Text className="text-[13.5px] font-bold text-gray-900">
-                  {formatNgn(subtotal)}
-                </Text>
+            <View style={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 14 }}>
+              <View className="flex-row items-center justify-between">
+                <Text style={BODY_TEXT}>Subtotal</Text>
+                <Text style={STRONG_TEXT}>{formatNgn(subtotal)}</Text>
               </View>
               {order.deliveryCharge > 0 && (
-                <View className="flex-row items-center justify-between mb-2.5">
-                  <View className="flex-row items-center gap-1">
-                    <Text className="text-[13px] text-gray-500">Delivery</Text>
-                  </View>
-                  <Text className="text-[13.5px] font-bold text-gray-900">
-                    {formatNgn(order.deliveryCharge)}
-                  </Text>
+                <View className="flex-row items-center justify-between" style={{ marginTop: 10 }}>
+                  <Text style={BODY_TEXT}>Delivery</Text>
+                  <Text style={STRONG_TEXT}>{formatNgn(order.deliveryCharge)}</Text>
                 </View>
               )}
             </View>
 
             <View
-              className="px-5 py-4 flex-row items-end justify-between"
-              style={{ backgroundColor: "#f8fafc" }}
+              className="flex-row items-baseline justify-between"
+              style={{
+                paddingHorizontal: 20,
+                paddingVertical: 14,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: HAIRLINE,
+              }}
             >
-              <View>
-                <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.2px]">
-                  Total
-                </Text>
-                <Text className="text-[13px] text-gray-500 mt-0.5">
-                  Customer paid
-                </Text>
-              </View>
-              <Text className="text-[24px] font-extrabold text-gray-900 tracking-tight">
-                {formatNgn(order.totalPrice)}
+              <Text
+                style={{
+                  fontFamily: "PlusJakartaSans_600SemiBold",
+                  fontSize: 14,
+                  color: "#0f172a",
+                  letterSpacing: -0.2,
+                }}
+              >
+                Total
               </Text>
+              {(() => {
+                const money = splitMoney(formatNgn(order.totalPrice));
+                return (
+                  <View className="flex-row items-baseline">
+                    <Text
+                      style={{
+                        fontFamily: "PlusJakartaSans_700Bold",
+                        fontSize: 22,
+                        letterSpacing: -0.7,
+                        color: "#0f172a",
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
+                      {money.whole}
+                    </Text>
+                    {!!money.minor && (
+                      <Text
+                        style={{
+                          fontFamily: "PlusJakartaSans_600SemiBold",
+                          fontSize: 13,
+                          letterSpacing: -0.2,
+                          color: "#94a3b8",
+                          fontVariant: ["tabular-nums"],
+                        }}
+                      >
+                        {money.minor}
+                      </Text>
+                    )}
+                  </View>
+                );
+              })()}
             </View>
 
-            <View className="px-5 py-3 border-t border-gray-100 flex-row items-center justify-between">
-              <View className="flex-row items-center gap-2">
-                <Ionicons
-                  name={isPaid ? "card" : "cash-outline"}
-                  size={14}
-                  color="#64748b"
-                />
-                <Text className="text-[12.5px] text-gray-600 font-semibold">
-                  Payment status
-                </Text>
-              </View>
-              <View className="flex-row items-center gap-1.5">
-                {/* Auto-confirmed badge — explains why no "undo payment"
-                    button is showing for online orders. We only display
-                    when the order is paid AND originated from an online
-                    flow (i.e. not a manual bank-transfer entry). */}
+            <View
+              className="flex-row items-center justify-between"
+              style={{
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                borderTopWidth: StyleSheet.hairlineWidth,
+                borderTopColor: HAIRLINE,
+              }}
+            >
+              <Text style={BODY_TEXT}>Payment</Text>
+              <View className="flex-row items-center">
+                {/* Auto-confirmed note explains why there is no undo for
+                    online payments. */}
                 {isPaid && !isManualPayment ? (
-                  <View
-                    className="flex-row items-center gap-1 px-2 py-0.5 rounded-md bg-gray-50 border border-gray-200"
-                  >
-                    <Ionicons name="lock-closed" size={9} color="#475569" />
-                    <Text className="text-[9.5px] font-extrabold tracking-wide text-gray-600 uppercase">
-                      Auto-confirmed
-                    </Text>
-                  </View>
+                  <Text style={[META_TEXT, { marginRight: 10 }]}>Auto-confirmed</Text>
                 ) : null}
                 <View
-                  className={`flex-row items-center gap-1 px-2 py-0.5 rounded-md ${
-                    isPaid ? "bg-emerald-50 border border-emerald-100" : "bg-amber-50 border border-amber-100"
-                  }`}
-                >
-                  <View
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isPaid ? "bg-emerald-500" : "bg-amber-500"
-                    }`}
-                  />
-                  <Text
-                    className={`text-[10.5px] font-extrabold tracking-wide ${
-                      isPaid ? "text-emerald-700" : "text-amber-700"
-                    }`}
-                  >
-                    {isPaid ? "PAID" : "PENDING"}
-                  </Text>
-                </View>
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: isPaid ? "#059669" : "#d97706",
+                    marginRight: 6,
+                  }}
+                />
+                <Text style={[BODY_TEXT, { color: "#0f172a", fontFamily: "PlusJakartaSans_600SemiBold" }]}>
+                  {isPaid ? "Paid" : "Pending"}
+                </Text>
               </View>
             </View>
           </View>
@@ -1276,13 +1387,8 @@ export default function OrderDetailsScreen() {
             activity is recorded yet (e.g. brand-new order). */}
         {activity.length > 0 && (
           <View className="mx-5 mt-4">
-            <Text
-              className="text-[11px] text-gray-400 uppercase tracking-[1.2px] mb-2 px-1"
-              style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-            >
-              Activity
-            </Text>
-            <View className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
+            <View style={{ marginBottom: 8, paddingLeft: 4 }}><SectionTitle>Activity</SectionTitle></View>
+            <View className="bg-white overflow-hidden" style={CARD_STYLE}>
               {activity.slice(0, 5).map((a, i) => (
                 <View
                   key={a.id}
@@ -1347,12 +1453,7 @@ export default function OrderDetailsScreen() {
             orders. Real storefront orders never show this. */}
         {isManualEntry && (
           <View className="mx-5 mt-4 mb-2">
-            <Text
-              className="text-[11px] text-gray-400 uppercase tracking-[1.2px] mb-2 px-1"
-              style={{ fontFamily: "PlusJakartaSans_700Bold" }}
-            >
-              Manage entry
-            </Text>
+            <View style={{ marginBottom: 8, paddingLeft: 4 }}><SectionTitle>Manage entry</SectionTitle></View>
             <View className="flex-row gap-3">
               <Pressable
                 onPress={handleEditOrder}
@@ -1401,7 +1502,7 @@ export default function OrderDetailsScreen() {
         // the action shouldn't render for this user.
         const forwardAllowed =
           action?.next === "Paid"
-            ? canConfirmPayment
+            ? canConfirmPayment && canManuallyConfirm
             : action?.next === "Shipped"
             ? canUpdateStatus
             : true;
@@ -1417,7 +1518,58 @@ export default function OrderDetailsScreen() {
 
         const showForward = !!action && forwardAllowed;
         const showBackward = !!prevAction && backwardAllowed;
-        if (!showForward && !showBackward) return null;
+        const awaitingCardPayment =
+          status === "Pending" && canConfirmPayment && !canManuallyConfirm;
+        if (!showForward && !showBackward) {
+          if (!awaitingCardPayment) return null;
+          return (
+            <View
+              className="absolute bottom-0 left-0 right-0 px-5 pt-3 pb-7 bg-white border-t border-gray-100"
+              style={{
+                shadowColor: "#0f172a",
+                shadowOffset: { width: 0, height: -4 },
+                shadowOpacity: 0.06,
+                shadowRadius: 12,
+                elevation: 12,
+              }}
+            >
+              <View
+                className="flex-row items-center"
+                style={{
+                  height: 52,
+                  borderRadius: 14,
+                  paddingHorizontal: 16,
+                  backgroundColor: "#f1f5f9",
+                }}
+              >
+                <View
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: "#d97706",
+                    marginRight: 10,
+                  }}
+                />
+                <View className="flex-1 min-w-0">
+                  <Text
+                    style={{
+                      fontFamily: "PlusJakartaSans_600SemiBold",
+                      fontSize: 13,
+                      color: "#0f172a",
+                      letterSpacing: -0.1,
+                    }}
+                  >
+                    Awaiting card payment
+                  </Text>
+                  <Text numberOfLines={1} style={[META_TEXT, { marginTop: 1 }]}>
+                    Moves to Paid automatically once the customer pays.
+                  </Text>
+                </View>
+              </View>
+            </View>
+          );
+        }
 
         return (
         <View
@@ -1482,11 +1634,6 @@ export default function OrderDetailsScreen() {
                 }`}
                 style={{
                   backgroundColor: STATUS_TONE[action.next].accent,
-                  shadowColor: STATUS_TONE[action.next].accent,
-                  shadowOffset: { width: 0, height: 8 },
-                  shadowOpacity: 0.3,
-                  shadowRadius: 16,
-                  elevation: 6,
                 }}
               >
                 {statusUpdating ? (
@@ -1507,6 +1654,15 @@ export default function OrderDetailsScreen() {
         </View>
         );
       })()}
+
+      <AlertDialog
+        visible={actionError != null}
+        onClose={() => setActionError(null)}
+        title="Couldn't update the order"
+        message={actionError ?? ""}
+        severity="error"
+        primaryAction={{ label: "OK", onPress: () => setActionError(null), primary: true }}
+      />
 
       {/* === CONFIRM MANUAL PAYMENT POPOVER ===
           Defensive step before flipping a manual order to Paid. Vendors

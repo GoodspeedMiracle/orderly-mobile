@@ -46,7 +46,11 @@ export default function HeroSectionModal({
   onClose,
   initialData,
 }: Props) {
-  const { updateVendorSettings, storeData, loading } = useVendor();
+  const { updateVendorSettings, storeData } = useVendor();
+  // Local save state. The context's `loading` flag is global and flips
+  // on every vendor refetch, which made this button spin while another
+  // editor (or the home screen) was busy.
+  const [saving, setSaving] = useState(false);
   const [slides, setSlides] = useState<HeroItem[]>([]);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [uploadingIndex, setUploadingIndex] = useState<number | null>(null);
@@ -150,7 +154,8 @@ export default function HeroSectionModal({
   };
 
   const handleSave = async () => {
-    if (!storeData) return;
+    if (!storeData || saving) return;
+    setSaving(true);
     try {
       const updatedStoreFrontJson = {
         ...storeData.storeFrontJson,
@@ -160,6 +165,8 @@ export default function HeroSectionModal({
       onClose();
     } catch (error) {
       console.error("Save failed:", error);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -167,7 +174,7 @@ export default function HeroSectionModal({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Hero Section"
+      title="Hero section"
       subtitle="Showcase what visitors see first when they land"
       height="92%"
     >
@@ -178,7 +185,7 @@ export default function HeroSectionModal({
         {slides.map((slide, index) => (
           <View
             key={index}
-            className="bg-white rounded-3xl border border-gray-100 mt-4 overflow-hidden"
+            className="bg-white rounded-2xl border border-gray-100 mt-4 overflow-hidden"
             style={{
               shadowColor: "#0f172a",
               shadowOffset: { width: 0, height: 2 },
@@ -189,8 +196,8 @@ export default function HeroSectionModal({
           >
             <View className="flex-row items-center justify-between px-4 pt-4 pb-3">
               <View className="flex-row items-center gap-2">
-                <View className="w-7 h-7 rounded-full bg-blue-50 items-center justify-center">
-                  <Text className="text-[12px] font-extrabold text-blue-600">
+                <View className="w-7 h-7 rounded-full bg-slate-100 items-center justify-center">
+                  <Text className="text-[12px] font-semibold text-slate-600">
                     {index + 1}
                   </Text>
                 </View>
@@ -257,7 +264,7 @@ export default function HeroSectionModal({
                   </View>
                 ) : (
                   <View className="flex-1 items-center justify-center px-4">
-                    <View className="w-12 h-12 rounded-full bg-blue-50 items-center justify-center mb-3">
+                    <View className="w-12 h-12 rounded-full bg-slate-100 items-center justify-center mb-3">
                       <Ionicons
                         name="image-outline"
                         size={22}
@@ -275,7 +282,7 @@ export default function HeroSectionModal({
               </Pressable>
 
               {/* Heading */}
-              <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2">
+              <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px] mb-2">
                 Heading
               </Text>
               <TextInput
@@ -286,7 +293,7 @@ export default function HeroSectionModal({
                 placeholderTextColor="#9ca3af"
               />
 
-              <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2">
+              <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px] mb-2">
                 Subheading
               </Text>
               <TextInput
@@ -307,13 +314,13 @@ export default function HeroSectionModal({
         {slides.length < MAX_HERO_SLIDES ? (
           <Pressable
             onPress={addSlide}
-            className="mt-5 h-14 rounded-2xl border-2 border-dashed border-blue-200 bg-blue-50/40 flex-row items-center justify-center gap-2"
+            className="mt-5 h-12 rounded-xl border border-dashed border-gray-300 bg-white flex-row items-center justify-center gap-2 active:bg-gray-50"
           >
-            <Ionicons name="add-circle-outline" size={18} color="#2563eb" />
-            <Text className="text-[14px] font-bold text-blue-700">
+            <Ionicons name="add" size={18} color="#0f172a" />
+            <Text className="text-[14px] font-semibold text-slate-900">
               Add another slide
             </Text>
-            <Text className="text-[12px] font-semibold text-blue-700/60">
+            <Text className="text-[12px] font-medium text-slate-400">
               {slides.length}/{MAX_HERO_SLIDES}
             </Text>
           </Pressable>
@@ -332,7 +339,7 @@ export default function HeroSectionModal({
       <BottomSheetFooter
         onCancel={onClose}
         onSave={handleSave}
-        loading={loading}
+        loading={saving}
       />
     </BottomSheet>
   );

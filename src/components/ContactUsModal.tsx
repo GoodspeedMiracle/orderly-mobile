@@ -14,14 +14,18 @@ interface Props {
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-2">
+    <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px] mb-2">
       {children}
     </Text>
   );
 }
 
 export default function ContactUsSectionModal({ visible, onClose }: Props) {
-  const { updateVendorSettings, storeData, loading } = useVendor();
+  const { updateVendorSettings, storeData } = useVendor();
+  // Local save state. The context's `loading` flag is global and flips
+  // on every vendor refetch, which made this button spin while another
+  // editor (or the home screen) was busy.
+  const [saving, setSaving] = useState(false);
 
   const [contactNumber, setContactNumber] = useState("");
   const [email, setEmail] = useState("");
@@ -40,7 +44,8 @@ export default function ContactUsSectionModal({ visible, onClose }: Props) {
   }, [visible, storeData]);
 
   const handleSave = async () => {
-    if (!storeData) return;
+    if (!storeData || saving) return;
+    setSaving(true);
     try {
       await updateVendorSettings({
         phone: contactNumber,
@@ -50,6 +55,8 @@ export default function ContactUsSectionModal({ visible, onClose }: Props) {
       onClose();
     } catch (e) {
       console.error("Failed to save contact section:", e);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -63,7 +70,7 @@ export default function ContactUsSectionModal({ visible, onClose }: Props) {
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Contact Information"
+      title="Contact information"
       subtitle="How customers reach you and when you're open"
       height="88%"
     >
@@ -130,8 +137,8 @@ export default function ContactUsSectionModal({ visible, onClose }: Props) {
               elevation: 1,
             }}
           >
-            <View className="w-11 h-11 rounded-xl bg-amber-50 items-center justify-center mr-3">
-              <Ionicons name="time-outline" size={20} color="#d97706" />
+            <View className="w-11 h-11 rounded-xl bg-slate-100 items-center justify-center mr-3">
+              <Ionicons name="time-outline" size={20} color="#0f172a" />
             </View>
             <View className="flex-1">
               <View className="flex-row items-center gap-2 mb-0.5">
@@ -166,7 +173,7 @@ export default function ContactUsSectionModal({ visible, onClose }: Props) {
       <BottomSheetFooter
         onCancel={onClose}
         onSave={handleSave}
-        loading={loading}
+        loading={saving}
       />
 
       <BusinessHoursModal

@@ -168,7 +168,11 @@ export default function BrandAssetsModal({
   initialSecondary,
   initialAccent,
 }: Props) {
-  const { updateVendorSettings, storeData, loading } = useVendor();
+  const { updateVendorSettings, storeData } = useVendor();
+  // Local save state. The context's `loading` flag is global and flips
+  // on every vendor refetch, which made this button spin while another
+  // editor (or the home screen) was busy.
+  const [saving, setSaving] = useState(false);
 
   // null === "vendor cleared this slot" — the backend stores it as NULL
   // and the storefront falls back to its template default. Hex string ===
@@ -302,7 +306,8 @@ export default function BrandAssetsModal({
   };
 
   const handleSave = async () => {
-    if (!storeData) return;
+    if (!storeData || saving) return;
+    setSaving(true);
     try {
       await updateVendorSettings({
         primaryColor: colors.primary,
@@ -312,6 +317,8 @@ export default function BrandAssetsModal({
       onClose();
     } catch (e) {
       console.error("Failed to save brand assets:", e);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -319,7 +326,7 @@ export default function BrandAssetsModal({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Brand Assets"
+      title="Brand colours"
       subtitle="Pick the colors that define your store's identity"
       height="88%"
     >
@@ -335,7 +342,7 @@ export default function BrandAssetsModal({
           const displaySecondary = colors.secondary ?? DEFAULTS.secondary;
           const displayAccent = colors.accent ?? DEFAULTS.accent;
           return (
-            <View className="mx-5 mt-4 mb-5 rounded-3xl overflow-hidden border border-gray-100">
+            <View className="mx-5 mt-4 mb-5 rounded-2xl overflow-hidden border border-gray-100">
               <View
                 className="px-5 pt-6 pb-8"
                 style={{ backgroundColor: displayPrimary }}
@@ -347,7 +354,7 @@ export default function BrandAssetsModal({
                   PREVIEW
                 </Text>
                 <Text
-                  className="text-[22px] font-extrabold tracking-tight"
+                  className="text-[22px] font-bold tracking-tight"
                   style={{ color: isLightColor(displayPrimary) ? "#0f172a" : "white" }}
                 >
                   Your storefront vibe
@@ -400,7 +407,7 @@ export default function BrandAssetsModal({
 
         {/* Slot selector */}
         <View className="px-5 mb-4">
-          <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-3">
+          <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px] mb-3">
             Color Roles
           </Text>
           <View className="gap-2">
@@ -463,7 +470,7 @@ export default function BrandAssetsModal({
         {/* Curated palette */}
         <View className="px-5 mb-2">
           <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px]">
+            <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.2px]">
               Curated palette
             </Text>
             <Text className="text-[11px] text-gray-400">
@@ -534,7 +541,7 @@ export default function BrandAssetsModal({
       <BottomSheetFooter
         onCancel={onClose}
         onSave={handleSave}
-        loading={loading}
+        loading={saving}
       />
 
       {/* Custom color picker overlay — pre-mounted (warmed up) and always
@@ -558,7 +565,7 @@ export default function BrandAssetsModal({
           />
           <View className="flex-1 justify-center px-6 pointer-events-box-none">
             <View
-              className="bg-white rounded-3xl overflow-hidden"
+              className="bg-white rounded-2xl overflow-hidden"
               style={{
                 shadowColor: "#0f172a",
                 shadowOffset: { width: 0, height: 12 },
@@ -569,7 +576,7 @@ export default function BrandAssetsModal({
             >
               <View className="px-5 pt-5 pb-3 flex-row items-center justify-between">
                 <View>
-                  <Text className="text-[16px] font-extrabold text-gray-900">
+                  <Text className="text-[16px] font-bold text-gray-900">
                     Pick a custom color
                   </Text>
                   <Text className="text-[12px] text-gray-500 mt-0.5">

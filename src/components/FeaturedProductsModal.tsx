@@ -174,7 +174,7 @@ export default function FeaturedProductsModal({ visible, onClose }: Props) {
                     style={
                       isSelected
                         ? {
-                            shadowColor: "#2563eb",
+                            shadowColor: "transparent",
                             shadowOffset: { width: 0, height: 2 },
                             shadowOpacity: 0.18,
                             shadowRadius: 6,
@@ -234,7 +234,7 @@ export default function FeaturedProductsModal({ visible, onClose }: Props) {
           disabled={saving}
           className="h-12 rounded-2xl items-center justify-center flex-row gap-2 bg-blue-600"
           style={{
-            shadowColor: "#2563eb",
+            shadowColor: "transparent",
             shadowOffset: { width: 0, height: 4 },
             shadowOpacity: 0.25,
             shadowRadius: 8,

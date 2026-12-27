@@ -167,7 +167,7 @@ export default function PromoSocialModal({ visible, onClose }: Props) {
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Promo bar & social"
+      title="Promo bar and social"
       subtitle="Top strip and footer social links"
       height="92%"
     >
@@ -191,7 +191,7 @@ export default function PromoSocialModal({ visible, onClose }: Props) {
             }}
           >
             <View className="flex-row items-center gap-2 mb-3">
-              <View className="w-8 h-8 rounded-xl bg-pink-50 items-center justify-center">
+              <View className="w-8 h-8 rounded-xl bg-slate-100 items-center justify-center">
                 <Ionicons name="megaphone" size={15} color="#db2777" />
               </View>
               <View className="flex-1">
@@ -264,7 +264,7 @@ export default function PromoSocialModal({ visible, onClose }: Props) {
                 <View className="flex-row items-center gap-1.5 mb-1.5">
                   <Ionicons name={icon} size={14} color={iconColor} />
                   <Text
-                    className="text-[10.5px] font-extrabold text-gray-500 uppercase"
+                    className="text-[13px] font-semibold text-slate-500"
                     style={{ letterSpacing: 1.2 }}
                   >
                     {label}
@@ -290,7 +290,7 @@ export default function PromoSocialModal({ visible, onClose }: Props) {
             disabled={saving}
             className="h-12 rounded-2xl items-center justify-center flex-row gap-2 bg-blue-600"
             style={{
-              shadowColor: "#2563eb",
+              shadowColor: "transparent",
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.25,
               shadowRadius: 8,
@@ -321,7 +321,7 @@ function Field({
   return (
     <View className="mb-3">
       <Text
-        className="text-[10.5px] font-extrabold text-gray-500 uppercase mb-1.5"
+        className="text-[13px] font-semibold text-slate-500 mb-1.5"
         style={{ letterSpacing: 1.2 }}
       >
         {label}

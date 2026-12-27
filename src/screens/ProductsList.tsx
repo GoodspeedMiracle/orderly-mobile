@@ -7,6 +7,7 @@ import {
   RefreshControl,
   Platform,
   Share,
+  StyleSheet,
 } from "react-native";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -81,6 +82,31 @@ function isActiveStatus(status: Product["status"]): boolean {
   return false;
 }
 
+// Shared card chrome, identical to the dashboard and Orders.
+const CARD_STYLE = {
+  borderRadius: 20,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: "rgba(15, 23, 42, 0.10)",
+  shadowColor: "#0f172a",
+  shadowOffset: { width: 0, height: 1 },
+  shadowOpacity: 0.03,
+  shadowRadius: 8,
+  elevation: 1,
+} as const;
+const HAIRLINE = "rgba(15, 23, 42, 0.10)";
+const TITLE_TEXT = {
+  fontFamily: "PlusJakartaSans_600SemiBold",
+  fontSize: 13,
+  color: "#64748b",
+  letterSpacing: -0.1,
+} as const;
+const META_TEXT = {
+  fontFamily: "PlusJakartaSans_500Medium",
+  fontSize: 12,
+  color: "#94a3b8",
+  letterSpacing: -0.1,
+} as const;
+
 interface ProductCardProps {
   product: Product;
   onPress: () => void;
@@ -97,13 +123,10 @@ function ProductCard({
   feeBearer,
 }: ProductCardProps) {
   const stock = product.stock ?? 0;
-  const stockStyle =
-    stock === 0
-      ? { dot: "bg-rose-500", text: "text-rose-700", bg: "bg-rose-50" }
-      : stock < LOW_STOCK_THRESHOLD
-      ? { dot: "bg-amber-500", text: "text-amber-700", bg: "bg-amber-50" }
-      : { dot: "bg-emerald-500", text: "text-emerald-700", bg: "bg-emerald-50" };
-
+  // Colour lives in the dot only; the label stays neutral so the grid
+  // doesn't light up with a green pill on every card.
+  const stockDot =
+    stock === 0 ? "#dc2626" : stock < LOW_STOCK_THRESHOLD ? "#d97706" : "#059669";
   const stockLabel =
     stock === 0
       ? "Out of stock"
@@ -127,17 +150,10 @@ function ProductCard({
   return (
     <Pressable
       onPress={onPress}
-      className="bg-white rounded-3xl mb-4 overflow-hidden border border-gray-100"
-      style={{
-        width: "48.5%",
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 10,
-        elevation: 2,
-      }}
+      className="bg-white mb-3 overflow-hidden"
+      style={[CARD_STYLE, { width: "48.5%" }]}
     >
-      <View className="aspect-square bg-gray-50 relative">
+      <View className="aspect-square relative" style={{ backgroundColor: "#f1f5f9" }}>
         {product.image ? (
           <AppImage
             uri={product.image}
@@ -150,8 +166,23 @@ function ProductCard({
         )}
 
         {isDraft && (
-          <View className="absolute top-2.5 left-2.5 bg-gray-900/85 px-2 py-1 rounded-full">
-            <Text className="text-white text-[10px] font-bold tracking-wider uppercase">
+          <View
+            className="absolute top-2.5 left-2.5"
+            style={{
+              backgroundColor: "rgba(15, 23, 42, 0.78)",
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderRadius: 6,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 11,
+                color: "#ffffff",
+                letterSpacing: -0.1,
+              }}
+            >
               Draft
             </Text>
           </View>
@@ -166,58 +197,73 @@ function ProductCard({
               onShare();
             }}
             hitSlop={6}
-            className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 items-center justify-center"
+            className="absolute top-2.5 right-2.5 items-center justify-center"
             style={{
-              shadowColor: "#0f172a",
-              shadowOffset: { width: 0, height: 1 },
-              shadowOpacity: 0.12,
-              shadowRadius: 3,
-              elevation: 2,
+              width: 30,
+              height: 30,
+              borderRadius: 15,
+              backgroundColor: "rgba(255, 255, 255, 0.92)",
             }}
           >
-            <Ionicons name="share-social-outline" size={14} color="#4b5563" />
+            <Ionicons name="arrow-redo-outline" size={14} color="#0f172a" />
           </Pressable>
         )}
       </View>
 
-      <View className="p-3.5">
+      <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 }}>
         <Text
-          className="text-gray-900 font-semibold text-[14px] leading-snug mb-2"
           numberOfLines={2}
-          style={{ minHeight: 36 }}
+          style={{
+            fontFamily: "PlusJakartaSans_600SemiBold",
+            fontSize: 14,
+            lineHeight: 18,
+            minHeight: 36,
+            color: "#0f172a",
+            letterSpacing: -0.2,
+            marginBottom: 6,
+          }}
         >
           {product.title}
         </Text>
 
-        {pricing.hasDiscount ? (
-          <View>
-            <View className="flex-row items-center gap-1.5">
-              <Text className="text-gray-400 text-[12px] line-through">
+        <Text
+          numberOfLines={1}
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            fontSize: 16,
+            color: "#0f172a",
+            letterSpacing: -0.4,
+            fontVariant: ["tabular-nums"],
+          }}
+        >
+          ₦{pricing.final.toLocaleString()}
+        </Text>
+        {/* Struck original + discount as one quiet line; the row is
+            always reserved so card heights stay level in the grid. */}
+        <Text numberOfLines={1} style={[META_TEXT, { marginTop: 2, minHeight: 16 }]}>
+          {pricing.hasDiscount ? (
+            <>
+              <Text style={{ textDecorationLine: "line-through" }}>
                 ₦{pricing.original.toLocaleString()}
               </Text>
-              <View className="bg-emerald-100 px-1.5 py-0.5 rounded">
-                <Text className="text-[9.5px] font-extrabold text-emerald-700 tracking-wide">
-                  −{pricing.discountPercent}%
-                </Text>
-              </View>
-            </View>
-            <Text className="text-gray-900 font-extrabold text-[17px] tracking-tight mt-0.5">
-              ₦{pricing.final.toLocaleString()}
-            </Text>
-          </View>
-        ) : (
-          <Text className="text-gray-900 font-extrabold text-[17px] tracking-tight">
-            ₦{pricing.final.toLocaleString()}
-          </Text>
-        )}
+              {`  −${pricing.discountPercent}%`}
+            </>
+          ) : (
+            ""
+          )}
+        </Text>
 
-        <View className="h-px bg-gray-100 my-3" />
-
-        <View
-          className={`flex-row items-center gap-1.5 self-start px-2 py-1 rounded-md ${stockStyle.bg}`}
-        >
-          <View className={`w-1.5 h-1.5 rounded-full ${stockStyle.dot}`} />
-          <Text className={`text-[11px] font-bold ${stockStyle.text}`}>
+        <View className="flex-row items-center" style={{ marginTop: 10 }}>
+          <View
+            style={{
+              width: 6,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: stockDot,
+              marginRight: 6,
+            }}
+          />
+          <Text numberOfLines={1} style={[META_TEXT, { color: "#475569" }]}>
             {stockLabel}
           </Text>
         </View>
@@ -560,35 +606,41 @@ export default function ProductsList() {
   // Hero metric scrolls with the list — pure summary content.
   const HeroCard = (
     <View
-      className="mx-5 mt-4 mb-4 bg-white rounded-3xl px-5 py-6 border border-gray-100"
-      style={{
-        shadowColor: "#0f172a",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 12,
-        elevation: 2,
-      }}
+      className="mx-5 mt-4 mb-4 bg-white"
+      style={[CARD_STYLE, { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 18 }]}
     >
-      <View className="flex-row items-center justify-between mb-1">
-        <Text className="text-[12px] font-semibold text-gray-500 uppercase tracking-[1.2px]">
-          Total Products
-        </Text>
-        <View className="bg-blue-50 w-9 h-9 rounded-full items-center justify-center">
-          <Ionicons name="cube-outline" size={18} color="#2563eb" />
-        </View>
-      </View>
+      <Text style={[TITLE_TEXT, { marginBottom: 10 }]}>Total products</Text>
 
       <View className="flex-row items-baseline">
-        <Text className="text-[44px] leading-[52px] font-extrabold text-gray-900 tracking-tight">
+        <Text
+          style={{
+            fontFamily: "PlusJakartaSans_700Bold",
+            fontSize: 36,
+            lineHeight: 42,
+            letterSpacing: -1.4,
+            color: "#0f172a",
+            fontVariant: ["tabular-nums"],
+          }}
+        >
           {totalCount}
         </Text>
         {catalogLimit != null && (
-          <Text className="text-[18px] leading-[24px] font-bold text-gray-400 ml-1.5 tracking-tight">
+          <Text
+            style={{
+              fontFamily: "PlusJakartaSans_600SemiBold",
+              fontSize: 18,
+              lineHeight: 42,
+              letterSpacing: -0.4,
+              color: "#94a3b8",
+              marginLeft: 6,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
             / {catalogLimit}
           </Text>
         )}
       </View>
-      <Text className="text-[13px] text-gray-500 mt-1">
+      <Text style={[META_TEXT, { marginTop: 2 }]}>
         {catalogLimit != null
           ? `${Math.max(0, catalogLimit - totalCount)} ${
               catalogLimit - totalCount === 1 ? "slot" : "slots"
@@ -616,27 +668,37 @@ export default function ProductsList() {
         </Pressable>
       )}
 
-      <View className="h-px bg-gray-100 my-4" />
+      <View
+        style={{
+          height: StyleSheet.hairlineWidth,
+          backgroundColor: HAIRLINE,
+          marginVertical: 16,
+          marginHorizontal: -20,
+        }}
+      />
 
-      <View className="flex-row items-center gap-5">
-        <View className="flex-row items-center gap-2">
-          <View className="w-2 h-2 rounded-full bg-emerald-500" />
-          <Text className="text-[14px] font-bold text-gray-900">
-            {activeCount}
-          </Text>
-          <Text className="text-[13px] text-gray-500">Active</Text>
-        </View>
-        <View className="flex-row items-center gap-2">
-          <View
-            className={`w-2 h-2 rounded-full ${
-              lowStockCount > 0 ? "bg-amber-500" : "bg-gray-300"
-            }`}
-          />
-          <Text className="text-[14px] font-bold text-gray-900">
-            {lowStockCount}
-          </Text>
-          <Text className="text-[13px] text-gray-500">Low stock</Text>
-        </View>
+      <View className="flex-row items-center">
+        {[
+          { label: "Active", value: activeCount, dot: "#059669" },
+          { label: "Low stock", value: lowStockCount, dot: lowStockCount > 0 ? "#d97706" : "#cbd5e1" },
+        ].map((m, i) => (
+          <View key={m.label} className="flex-row items-center" style={{ marginLeft: i === 0 ? 0 : 24 }}>
+            <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: m.dot, marginRight: 8 }} />
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_700Bold",
+                fontSize: 14,
+                color: "#0f172a",
+                letterSpacing: -0.2,
+                marginRight: 5,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {m.value}
+            </Text>
+            <Text style={[META_TEXT, { color: "#64748b" }]}>{m.label}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -656,11 +718,12 @@ export default function ProductsList() {
             />
           </View>
           <Pressable
-            className={`w-12 h-12 rounded-2xl items-center justify-center border ${
-              currentDiscountPercent > 0
-                ? "bg-emerald-50 border-emerald-200"
-                : "bg-white border-gray-200"
-            }`}
+            className="w-12 h-12 items-center justify-center bg-white"
+            style={{
+              borderRadius: 14,
+              borderWidth: StyleSheet.hairlineWidth,
+              borderColor: "rgba(15, 23, 42, 0.18)",
+            }}
             onPress={() => {
               if (Platform.OS === "ios") {
                 Haptics.selectionAsync().catch(() => {});
@@ -669,11 +732,22 @@ export default function ProductsList() {
             }}
             accessibilityLabel="Discounts"
           >
-            <MaterialIcons
-              name="local-offer"
-              size={20}
-              color={currentDiscountPercent > 0 ? "#047857" : "#374151"}
-            />
+            <Ionicons name="pricetag-outline" size={18} color="#0f172a" />
+            {currentDiscountPercent > 0 && (
+              <View
+                style={{
+                  position: "absolute",
+                  top: 9,
+                  right: 9,
+                  width: 7,
+                  height: 7,
+                  borderRadius: 3.5,
+                  backgroundColor: "#059669",
+                  borderWidth: 1.5,
+                  borderColor: "#ffffff",
+                }}
+              />
+            )}
           </Pressable>
         </View>
       </View>
@@ -686,21 +760,27 @@ export default function ProductsList() {
             }
             setDraftsSheetOpen(true);
           }}
-          className="mx-5 mb-3 flex-row items-center bg-blue-50 border border-blue-100 rounded-2xl px-4 py-3 active:bg-blue-100"
+          className="mx-5 mb-3 flex-row items-center bg-white active:bg-gray-50"
+          style={[CARD_STYLE, { borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12 }]}
         >
-          <View className="w-9 h-9 rounded-xl bg-blue-600 items-center justify-center">
-            <Ionicons name="bookmark" size={15} color="white" />
-          </View>
+          <Ionicons name="bookmark-outline" size={16} color="#0f172a" />
           <View className="flex-1 min-w-0 ml-3">
-            <Text className="text-[13.5px] font-extrabold text-blue-900">
+            <Text
+              style={{
+                fontFamily: "PlusJakartaSans_600SemiBold",
+                fontSize: 13,
+                color: "#0f172a",
+                letterSpacing: -0.1,
+              }}
+            >
               {localDraftCount} saved draft
               {localDraftCount === 1 ? "" : "s"} on this device
             </Text>
-            <Text className="text-[11.5px] text-blue-700/80 mt-0.5" numberOfLines={1}>
-              Pick up where you left off — these aren't published yet.
+            <Text style={[META_TEXT, { marginTop: 1 }]} numberOfLines={1}>
+              Not published yet. Pick up where you left off.
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color="#1d4ed8" />
+          <Ionicons name="chevron-forward" size={15} color="#94a3b8" />
         </Pressable>
       )}
 
@@ -801,20 +881,8 @@ export default function ProductsList() {
 
           return (
             <View
-              className={`flex-row items-stretch border rounded-2xl overflow-hidden ${
-                locked ? "bg-gray-50 border-gray-200" : "bg-white border-gray-100"
-              }`}
-              style={
-                locked
-                  ? undefined
-                  : {
-                      shadowColor: "#0f172a",
-                      shadowOffset: { width: 0, height: 2 },
-                      shadowOpacity: 0.04,
-                      shadowRadius: 10,
-                      elevation: 2,
-                    }
-              }
+              className="flex-row items-stretch bg-white overflow-hidden"
+              style={[CARD_STYLE, { borderRadius: 14, opacity: locked ? 0.7 : 1 }]}
             >
               <Pressable
                 onPress={() => {
@@ -827,59 +895,29 @@ export default function ProductsList() {
                   }
                   setCategoryPickerOpen(true);
                 }}
-                className="flex-1 flex-row items-center px-3.5 py-3"
+                className="flex-1 flex-row items-center active:bg-gray-50"
+                style={{ paddingHorizontal: 16, height: 48 }}
               >
-                <View
-                  className={`w-9 h-9 rounded-xl items-center justify-center ${
-                    locked
-                      ? "bg-gray-200"
-                      : isFiltered
-                      ? "bg-blue-600"
-                      : "bg-blue-50"
-                  }`}
+                {locked ? (
+                  <Ionicons name="lock-closed-outline" size={14} color="#94a3b8" style={{ marginRight: 8 }} />
+                ) : null}
+                <Text style={[META_TEXT, { marginRight: 6 }]}>Category</Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    flex: 1,
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 14,
+                    color: locked ? "#94a3b8" : "#0f172a",
+                    letterSpacing: -0.2,
+                  }}
                 >
-                  <Ionicons
-                    name={
-                      locked
-                        ? "lock-closed"
-                        : isFiltered
-                        ? "pricetag"
-                        : "apps-outline"
-                    }
-                    size={15}
-                    color={locked ? "#9ca3af" : isFiltered ? "white" : "#2563eb"}
-                  />
-                </View>
-                <View className="flex-1 min-w-0 ml-3">
-                  <View className="flex-row items-center gap-1.5">
-                    <Text
-                      className={`text-[10.5px] font-extrabold uppercase tracking-[1.2px] ${
-                        locked ? "text-gray-400" : "text-gray-400"
-                      }`}
-                    >
-                      Category
-                    </Text>
-                    {locked ? (
-                      <View className="px-1.5 py-[1px] rounded-full bg-blue-50 border border-blue-100">
-                        <Text className="text-[8.5px] font-extrabold text-blue-600 tracking-[0.8px]">
-                          UPGRADE
-                        </Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text
-                    className={`text-[14px] font-bold mt-0.5 ${
-                      locked ? "text-gray-400" : "text-gray-900"
-                    }`}
-                    numberOfLines={1}
-                  >
-                    {locked
-                      ? "Organize products by category"
-                      : selectedCategory
-                      ? selectedCategory.name
-                      : "All categories"}
-                  </Text>
-                </View>
+                  {locked
+                    ? "Upgrade to organise"
+                    : selectedCategory
+                    ? selectedCategory.name
+                    : "All"}
+                </Text>
                 {isFiltered ? (
                   <Pressable
                     onPress={() => {
@@ -889,21 +927,20 @@ export default function ProductsList() {
                       setSelectedCategoryId(null);
                     }}
                     hitSlop={8}
-                    className="w-8 h-8 rounded-full items-center justify-center bg-gray-50 active:bg-gray-100 mr-1"
+                    className="items-center justify-center active:opacity-60"
+                    style={{ width: 28, height: 28, marginRight: 2 }}
                   >
-                    <Ionicons name="close" size={14} color="#6b7280" />
+                    <Ionicons name="close" size={15} color="#64748b" />
                   </Pressable>
                 ) : null}
                 <Ionicons
                   name={locked ? "chevron-forward" : "chevron-down"}
-                  size={16}
-                  color={locked ? "#cbd5e1" : "#9ca3af"}
+                  size={15}
+                  color="#94a3b8"
                 />
               </Pressable>
 
-              <View
-                className={`w-px ${locked ? "bg-gray-200" : "bg-gray-100"}`}
-              />
+              <View style={{ width: StyleSheet.hairlineWidth, backgroundColor: HAIRLINE }} />
 
               <Pressable
                 onPress={() => {
@@ -916,21 +953,18 @@ export default function ProductsList() {
                   }
                   setCategoriesSheetOpen(true);
                 }}
-                className={`px-4 items-center justify-center ${
-                  locked ? "" : "active:bg-gray-50"
-                }`}
+                className="items-center justify-center active:bg-gray-50"
+                style={{ paddingHorizontal: 16 }}
               >
-                <Ionicons
-                  name={locked ? "lock-closed-outline" : "settings-outline"}
-                  size={16}
-                  color={locked ? "#9ca3af" : "#2563eb"}
-                />
                 <Text
-                  className={`text-[10px] font-extrabold mt-0.5 uppercase tracking-[0.8px] ${
-                    locked ? "text-gray-400" : "text-blue-600"
-                  }`}
+                  style={{
+                    fontFamily: "PlusJakartaSans_600SemiBold",
+                    fontSize: 13,
+                    color: locked ? "#94a3b8" : "#0f172a",
+                    letterSpacing: -0.1,
+                  }}
                 >
-                  {locked ? "Locked" : "Manage"}
+                  Manage
                 </Text>
               </Pressable>
             </View>
@@ -1115,9 +1149,7 @@ export default function ProductsList() {
               rather than on the product form, because most vendors
               don't want a second price box on every product and an
               empty one would only make the form look unfinished. */}
-          <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mt-4 mb-3">
-            Profit tracking
-          </Text>
+          <Text style={[TITLE_TEXT, { marginTop: 16, marginBottom: 12 }]}>Profit tracking</Text>
 
           <View
             className={`rounded-2xl border-2 px-4 py-4 mb-2 ${
@@ -1217,9 +1249,7 @@ export default function ProductsList() {
 
           <View className="h-px bg-gray-100 mb-4" />
 
-          <Text className="text-[11px] font-bold text-gray-400 uppercase tracking-[1.2px] mb-3">
-            Who pays the fee?
-          </Text>
+          <Text style={[TITLE_TEXT, { marginBottom: 12 }]}>Who pays the fee?</Text>
 
           {(
             [

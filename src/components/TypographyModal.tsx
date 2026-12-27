@@ -146,7 +146,7 @@ export default function TypographyModal({ visible, onClose }: Props) {
 
   const CategoryChip = ({ label }: { label: string }) => (
     <View className="rounded-full bg-gray-100 px-2.5 py-1">
-      <Text className="text-[10px] font-bold tracking-[0.06em] text-gray-500 uppercase">
+      <Text className="text-[13px] font-semibold tracking-[0.06em] text-slate-500">
         {label}
       </Text>
     </View>
@@ -179,7 +179,7 @@ export default function TypographyModal({ visible, onClose }: Props) {
           }`}
         >
           <View className="w-12 h-12 rounded-xl bg-gray-100 items-center justify-center mr-3.5">
-            <Text className="text-[20px] font-extrabold text-gray-400">Aa</Text>
+            <Text className="text-[20px] font-bold text-gray-400">Aa</Text>
           </View>
           <View className="flex-1 pr-3">
             <Text className="text-[16px] font-bold text-gray-900">Template default</Text>
@@ -192,7 +192,7 @@ export default function TypographyModal({ visible, onClose }: Props) {
 
         <View className="flex-row items-center gap-3 my-1.5">
           <View className="flex-1 h-px bg-gray-100" />
-          <Text className="text-[10.5px] font-bold tracking-[0.12em] text-gray-400 uppercase">
+          <Text className="text-[13px] font-semibold tracking-[0.12em] text-slate-500">
             Font library
           </Text>
           <View className="flex-1 h-px bg-gray-100" />
@@ -255,11 +255,11 @@ export default function TypographyModal({ visible, onClose }: Props) {
         onRequestClose={dismissNotice}
       >
         <View className="flex-1 bg-black/50 items-center justify-center px-8">
-          <View className="w-full max-w-[360px] bg-white rounded-3xl px-6 pt-7 pb-6 items-center">
-            <View className="w-16 h-16 rounded-full bg-blue-50 items-center justify-center mb-4">
+          <View className="w-full max-w-[360px] bg-white rounded-2xl px-6 pt-7 pb-6 items-center">
+            <View className="w-16 h-16 rounded-full bg-slate-100 items-center justify-center mb-4">
               <Ionicons name="checkmark-circle" size={40} color="#0080ff" />
             </View>
-            <Text className="text-[19px] font-extrabold text-gray-900 text-center">
+            <Text className="text-[19px] font-bold text-gray-900 text-center">
               Font saved
             </Text>
             <Text className="text-[13.5px] leading-[21px] text-gray-500 text-center mt-2">

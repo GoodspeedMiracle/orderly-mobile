@@ -242,7 +242,7 @@ function PillarList({
       >
         {items.length === 0 ? (
           <View className="items-center py-12">
-            <View className="w-16 h-16 rounded-2xl bg-blue-50 items-center justify-center mb-4">
+            <View className="w-16 h-16 rounded-2xl bg-slate-100 items-center justify-center mb-4">
               <Ionicons name="ribbon-outline" size={26} color="#2563eb" />
             </View>
             <Text
@@ -272,7 +272,7 @@ function PillarList({
                 }}
               >
                 <View className="flex-row items-start gap-3">
-                  <View className="w-9 h-9 rounded-2xl bg-blue-50 items-center justify-center">
+                  <View className="w-9 h-9 rounded-2xl bg-slate-100 items-center justify-center">
                     <Ionicons
                       name={resolveWhyChooseUsIcon(p.iconName)}
                       size={16}
@@ -328,7 +328,7 @@ function PillarList({
           style={
             items.length < MAX
               ? {
-                  shadowColor: "#2563eb",
+                  shadowColor: "transparent",
                   shadowOffset: { width: 0, height: 4 },
                   shadowOpacity: 0.25,
                   shadowRadius: 8,
@@ -430,7 +430,7 @@ function PillarForm({
             disabled={saving}
             className="flex-1 h-12 rounded-2xl bg-blue-600 items-center justify-center"
             style={{
-              shadowColor: "#2563eb",
+              shadowColor: "transparent",
               shadowOffset: { width: 0, height: 4 },
               shadowOpacity: 0.25,
               shadowRadius: 8,
@@ -460,7 +460,7 @@ function Field({
   return (
     <View className="mb-4">
       <Text
-        className="text-[10.5px] font-extrabold text-gray-500 uppercase mb-1.5"
+        className="text-[13px] font-semibold text-slate-500 mb-1.5"
         style={{ letterSpacing: 1.2 }}
       >
         {label}

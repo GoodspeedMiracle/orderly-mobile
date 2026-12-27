@@ -216,7 +216,11 @@ export default function ThemeLayoutModal({
   onClose,
   initialTemplateId,
 }: Props) {
-  const { updateVendorSettings, storeData, loading } = useVendor();
+  const { updateVendorSettings, storeData } = useVendor();
+  // Local save state. The context's `loading` flag is global and flips
+  // on every vendor refetch, which made this button spin while another
+  // editor (or the home screen) was busy.
+  const [saving, setSaving] = useState(false);
   const { has: hasFeature, isUnlimited, isTrial } = useFeatures();
   // We seed with the first id but the effect below replaces it whenever the
   // sheet opens, so initial mount never shows the wrong selection.
@@ -321,7 +325,7 @@ export default function ThemeLayoutModal({
   };
 
   const handleSave = async () => {
-    if (!storeData) return;
+    if (!storeData || saving) return;
     // Defensive — picker click is gated, but a features refetch could
     // land between pick + save. Bail loud rather than send a request
     // the .NET gate will reject.
@@ -330,11 +334,14 @@ export default function ThemeLayoutModal({
       setPaywallFeature(stillLocked);
       return;
     }
+    setSaving(true);
     try {
       await updateVendorSettings({ templateId: selectedTheme });
       onClose();
     } catch (e) {
       console.error("Failed to save theme:", e);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -342,7 +349,7 @@ export default function ThemeLayoutModal({
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title="Theme & Layout"
+      title="Theme and layout"
       subtitle="Pick the look and feel of your storefront"
       height="92%"
     >
@@ -351,7 +358,7 @@ export default function ThemeLayoutModal({
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
       >
         <View className="flex-row items-center justify-between mt-3 mb-3">
-          <Text className="text-[10.5px] font-extrabold text-gray-400 uppercase tracking-[1.4px]">
+          <Text className="text-[13px] font-semibold text-slate-500 tracking-[1.4px]">
             Available themes
           </Text>
           <Text className="text-[11px] font-bold text-gray-500">
@@ -374,7 +381,7 @@ export default function ThemeLayoutModal({
                     frame at the screen's own aspect ratio. The whole
                     storefront top-to-bottom shows instead of a crop. */}
                 <View
-                  className={`rounded-3xl border-2 bg-white p-2 ${
+                  className={`rounded-2xl border-2 bg-white p-2 ${
                     isSelected ? "border-blue-600" : "border-transparent"
                   }`}
                   style={{
@@ -427,7 +434,7 @@ export default function ThemeLayoutModal({
                               size={12}
                               color="white"
                             />
-                            <Text className="text-white text-[10px] font-extrabold uppercase tracking-wider">
+                            <Text className="text-white text-[11px] font-semibold">
                               Upgrade
                             </Text>
                           </View>
@@ -453,8 +460,8 @@ export default function ThemeLayoutModal({
                           what's live. Suppressed when locked so the
                           Upgrade pill owns the visual space. */}
                       {storeData?.templateId === theme.id && !locked && (
-                        <View className="absolute top-2.5 left-2.5 bg-gray-900/85 px-2 py-0.5 rounded-full">
-                          <Text className="text-white text-[9px] font-extrabold tracking-wider uppercase">
+                        <View className="absolute top-2.5 left-2.5 bg-gray-900/80 px-2 py-0.5 rounded-md">
+                          <Text className="text-white text-[10px] font-semibold">
                             Active
                           </Text>
                         </View>
@@ -470,7 +477,7 @@ export default function ThemeLayoutModal({
                       style={{ backgroundColor: theme.accent }}
                     />
                     <Text
-                      className="text-[14px] font-extrabold text-gray-900 tracking-tight flex-1"
+                      className="text-[14px] font-bold text-gray-900 tracking-tight flex-1"
                       numberOfLines={1}
                     >
                       {theme.label}
@@ -488,9 +495,9 @@ export default function ThemeLayoutModal({
           })}
         </View>
 
-        <View className="bg-blue-50/60 border border-blue-100 rounded-2xl px-4 py-3 flex-row items-start gap-3 mt-2">
-          <Ionicons name="bulb-outline" size={18} color="#2563eb" />
-          <Text className="text-[12.5px] text-blue-800 leading-[18px] flex-1">
+        <View className="flex-row items-start gap-2 mt-2 px-1">
+          <Ionicons name="information-circle-outline" size={15} color="#94a3b8" style={{ marginTop: 1 }} />
+          <Text className="text-[12px] text-slate-500 leading-[17px] flex-1">
             You can switch themes anytime — your products, customers, and
             settings stay exactly where they are.
           </Text>
@@ -500,7 +507,7 @@ export default function ThemeLayoutModal({
       <BottomSheetFooter
         onCancel={onClose}
         onSave={handleSave}
-        loading={loading}
+        loading={saving}
       />
 
       <FeaturePaywallSheet

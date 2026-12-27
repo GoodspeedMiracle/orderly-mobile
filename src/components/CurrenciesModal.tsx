@@ -93,7 +93,7 @@ export default function CurrenciesModal({ visible, onClose }: Props) {
       </View>
       {locked ? (
         <View className="rounded-full bg-gray-900 px-2.5 py-1">
-          <Text className="text-[10px] font-extrabold tracking-wide text-white">BASE</Text>
+          <Text className="text-[10px] font-semibold text-white">Base</Text>
         </View>
       ) : (
         <View
@@ -172,7 +172,7 @@ export default function CurrenciesModal({ visible, onClose }: Props) {
 
         <View className="flex-row items-center gap-3 my-1.5">
           <View className="flex-1 h-px bg-gray-100" />
-          <Text className="text-[10.5px] font-bold tracking-[0.12em] text-gray-400 uppercase">
+          <Text className="text-[13px] font-semibold tracking-[0.12em] text-slate-500">
             Also show
           </Text>
           <View className="flex-1 h-px bg-gray-100" />

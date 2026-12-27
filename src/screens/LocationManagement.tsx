@@ -70,7 +70,10 @@ const normalizeName = (value: string) =>
 const digitsOnly = (value: string) => value.replace(/[^\d]/g, "");
 
 export default function LocationManagement() {
-  const { storeData, updateVendorSettings, loading } = useVendor();
+  const { storeData, updateVendorSettings } = useVendor();
+  // Save state is local (`saveStatus`). The context's `loading` flag is
+  // global and flips on every vendor refetch, which made this button
+  // spin while unrelated screens were busy.
   const toast = useToast();
 
   // Core state — shape matches the API payload exactly
@@ -976,13 +979,13 @@ export default function LocationManagement() {
           </View>
           <Pressable
             onPress={save}
-            disabled={loading || totalAreas === 0}
+            disabled={saveStatus === "saving" || totalAreas === 0}
             className={`px-5 h-12 rounded-2xl items-center justify-center flex-row gap-2 ${
               saveStatus === "saved"
                 ? "bg-emerald-600"
                 : saveStatus === "error"
                 ? "bg-rose-600"
-                : loading || totalAreas === 0
+                : saveStatus === "saving" || totalAreas === 0
                 ? "bg-gray-200"
                 : "bg-blue-600"
             }`}
@@ -990,12 +993,12 @@ export default function LocationManagement() {
               minWidth: 150,
               shadowColor: "#2563eb",
               shadowOffset: { width: 0, height: 4 },
-              shadowOpacity: loading || totalAreas === 0 ? 0 : 0.25,
+              shadowOpacity: saveStatus === "saving" || totalAreas === 0 ? 0 : 0.25,
               shadowRadius: 8,
               elevation: 4,
             }}
           >
-            {loading || saveStatus === "saving" ? (
+            {saveStatus === "saving" ? (
               <>
                 <ActivityIndicator size="small" color="white" />
                 <Text className="text-white font-bold text-[14px]">

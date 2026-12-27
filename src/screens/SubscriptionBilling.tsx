@@ -18,6 +18,8 @@ import SkeletonPlaceholder from "react-native-skeleton-placeholder";
 
 import { RootStackParamList } from "../navigation/types";
 import { ScreenHeader } from "../components/ScreenHeader";
+import PlanChangeNotice from "../components/PlanChangeNotice";
+import { useVendor } from "../../context/VendorContext";
 import { useSubscriptionHistory } from "../hooks/useSubscriptionHistory";
 import { useRestoreApplePurchases } from "../hooks/useRestoreApplePurchases";
 // import { issueWebHandoffToken } from "../api/auth/auth.api";
@@ -207,6 +209,25 @@ export default function SubscriptionBilling() {
   // Derived state from currentSub
   const hasSubscription = !!currentSub?.subscriptionPlan?.id;
   const isTrial = !!currentSub?.isTrialPeriod;
+
+  // First paid plan straight after the trial: the trial had everything,
+  // the plan may not, so PlanChangeNotice explains what changed. Never
+  // for the Free plan, which has its own banner.
+  const { storeData } = useVendor();
+  const cameFromTrial = useMemo(() => {
+    const isSuccess = (st?: string | null) => {
+      const v = (st || "").toLowerCase().trim();
+      return v === "" || v === "success";
+    };
+    const successful = orderedHistory.filter((r) => isSuccess(r.status));
+    const previous = successful[1] ?? null;
+    return (
+      !!currentSub &&
+      !currentSub.isTrialPeriod &&
+      (currentSub.paymentReference ?? "").toUpperCase() !== "FREE" &&
+      !!previous?.isTrialPeriod
+    );
+  }, [orderedHistory, currentSub]);
   // The free plan row carries the "FREE" payment reference and a
   // far-future expiry; it never counts down and is never "expiring".
   const isFree =
@@ -319,6 +340,14 @@ export default function SubscriptionBilling() {
   return (
     <View className="flex-1 bg-gray-50">
       <ScreenHeader title="Subscription" />
+      <PlanChangeNotice
+        active={cameFromTrial}
+        subscribedAt={currentSub?.createdAt ?? null}
+        noticeKey={currentSub?.paymentReference || currentSub?.createdAt || "none"}
+        planName={currentSub?.subscriptionPlan?.name ?? "your new plan"}
+        templateId={storeData?.templateId}
+        onSeePlans={handlePrimaryCta}
+      />
 
       <ScrollView
         className="flex-1"

@@ -96,8 +96,16 @@ export interface StoreData {
   whatsappCheckoutEnabled?: boolean;
   /** Digits-only WhatsApp number (10-15 digits, including country
    *  code) the storefront opens chats to. Set via the storefront's
-   *  `/whatsapp-checkout-number` endpoint. */
+   *  `/whatsapp-checkout-number` endpoint. Shared by WhatsApp checkout
+   *  and the storefront chat button. */
   whatsappCheckoutNumber?: string | null;
+  /** False when the vendor hid the storefront's floating WhatsApp chat
+   *  button. On by default for every store. */
+  whatsappContactEnabled?: boolean | null;
+  /** The number that button opens, resolved by the API (WhatsApp
+   *  number, then store phone, then account phone), wa.me-ready.
+   *  Null when nothing usable is on file. Read-only. */
+  whatsappContactNumber?: string | null;
   isServiceBased: boolean;
   /** Whether this vendor tracks what their stock costs them. Off by
    *  default; flipped from the settings sheet on the Products screen.

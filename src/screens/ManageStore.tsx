@@ -29,6 +29,8 @@ import BrandAssetsModal from "../components/BrandAssetsModal";
 import ThemeLayoutModal from "../components/ThemeAndLayout";
 import TypographyModal from "../components/TypographyModal";
 import CurrenciesModal from "../components/CurrenciesModal";
+import WhatsappChatModal from "../components/WhatsappChatModal";
+import { formatWhatsappNumber } from "../lib/whatsappNumber";
 import ContactUsSectionModal from "../components/ContactUsModal";
 import CustomerReviewsModal from "../components/CustomerReviewsModal";
 import FeaturedProductsModal from "../components/FeaturedProductsModal";
@@ -259,6 +261,7 @@ export default function ManageStoreScreen() {
   const [showThemeLayoutModal, setShowThemeLayoutModal] = useState(false);
   const [showTypographyModal, setShowTypographyModal] = useState(false);
   const [showCurrenciesModal, setShowCurrenciesModal] = useState(false);
+  const [showWhatsappChatModal, setShowWhatsappChatModal] = useState(false);
   // Advanced storefront content (Grace template). Each section is a
   // standalone bottom-sheet editor that mutates one slice of
   // `storeFrontJson` and saves through the shared
@@ -325,6 +328,8 @@ export default function ManageStoreScreen() {
   const typographyConfigured = !!(storeData as any)?.storeFrontJson?.fontFamily;
   const currenciesConfigured = (storeData?.displayCurrencies?.length ?? 0) > 0;
   const currencyPickerHidden = storeData?.currencySwitcherEnabled === false;
+  const whatsappChatHidden = storeData?.whatsappContactEnabled === false;
+  const whatsappChatNumber = storeData?.whatsappContactNumber ?? null;
   const logoConfigured = !!storeData?.logoUrl;
   const brandConfigured = !!(
     storeData?.primaryColor ||
@@ -842,6 +847,21 @@ export default function ManageStoreScreen() {
               />
 
               <SectionRow
+                icon="logo-whatsapp"
+                title="WhatsApp chat"
+                subtitle={
+                  whatsappChatHidden
+                    ? "Button hidden"
+                    : whatsappChatNumber
+                      ? `Customers reach ${formatWhatsappNumber(whatsappChatNumber)}`
+                      : "Add a number to show the chat button"
+                }
+                tone="emerald"
+                configured={!whatsappChatHidden && !!whatsappChatNumber}
+                onPress={() => setShowWhatsappChatModal(true)}
+              />
+
+              <SectionRow
                 icon="image-outline"
                 title="Store Logo"
                 subtitle={
@@ -1005,6 +1025,11 @@ export default function ManageStoreScreen() {
       <CurrenciesModal
         visible={showCurrenciesModal}
         onClose={() => setShowCurrenciesModal(false)}
+      />
+
+      <WhatsappChatModal
+        visible={showWhatsappChatModal}
+        onClose={() => setShowWhatsappChatModal(false)}
       />
 
       {/* Paywall — opened when a vendor taps a gated section their plan

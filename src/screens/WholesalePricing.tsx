@@ -16,6 +16,9 @@ import * as Haptics from "expo-haptics";
 
 import { useVendor } from "../../context/VendorContext";
 import { ScreenHeader } from "../components/ScreenHeader";
+import { FeatureLockedView } from "../components/FeatureLockedView";
+import { useFeatures } from "../hooks/useFeatures";
+import { FEATURES } from "../lib/features";
 import { AppToast, AppToastTone } from "../components/AppToast";
 import { getProducts, saveWholesaleRules } from "../api/vendor/vendor.api";
 import type { Product } from "../api/vendor/vendor.types";
@@ -49,6 +52,10 @@ const CONDITION_TYPES: WholesaleConditionType[] = [
 
 export default function WholesalePricing() {
   const { storeData, fetchVendorData } = useVendor();
+  // Plan gate on the editor. Saved policies keep applying at checkout on
+  // a lower plan; only authoring locks (the save endpoint rejects too).
+  const { has, isReady } = useFeatures();
+  const locked = isReady && !has(FEATURES.WHOLESALE_PRICING);
 
   const [rules, setRules] = useState<WholesaleRule[]>(
     storeData?.wholesaleRules ?? [],
@@ -164,6 +171,12 @@ export default function WholesalePricing() {
       />
       <ScreenHeader title="Wholesale Pricing" />
 
+      {locked ? (
+        <FeatureLockedView
+          feature={FEATURES.WHOLESALE_PRICING}
+          headline="Wholesale pricing is a plan feature"
+        />
+      ) : (
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ padding: 20, paddingBottom: 140 }}
@@ -213,9 +226,10 @@ export default function WholesalePricing() {
           </>
         )}
       </ScrollView>
+      )}
 
       {/* Sticky save bar */}
-      {dirty && (
+      {!locked && dirty && (
         <View className="absolute bottom-0 left-0 right-0 px-5 pb-6 pt-3 bg-white/95 border-t border-gray-100">
           <Pressable
             onPress={persist}

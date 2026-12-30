@@ -76,6 +76,11 @@ export default function MoreHub() {
   // Ratings & reviews + coupon codes — binary feature gates.
   const canUseReviews = has(FEATURES.PRODUCT_REVIEWS);
   const canUseDiscounts = has(FEATURES.DISCOUNT_CODES);
+  // Discounts (store-wide and per-product) and wholesale pricing are
+  // plan features too. Live discounts and policies keep working on a
+  // lower plan; only the editors lock.
+  const canUseProductDiscounts = has(FEATURES.PRODUCT_DISCOUNTS);
+  const canUseWholesale = has(FEATURES.WHOLESALE_PRICING);
 
   // Plan-derived gate for the Staff & permissions row. Lock when the
   // backend reports `StaffLimit` as 0 or null (no plan or plan without
@@ -152,11 +157,12 @@ export default function MoreHub() {
               {
                 id: "wholesale",
                 icon: "layers-outline" as IoniconName,
-                tint: "#e0e7ff",
-                iconColor: "#4f46e5",
+                tint: canUseWholesale ? "#e0e7ff" : "#f3f4f6",
+                iconColor: canUseWholesale ? "#4f46e5" : "#9ca3af",
                 title: "Wholesale pricing",
-                subtitle:
-                  (storeData?.wholesaleRules?.length ?? 0) > 0
+                subtitle: !canUseWholesale
+                  ? "Upgrade your plan to unlock"
+                  : (storeData?.wholesaleRules?.length ?? 0) > 0
                     ? `${storeData?.wholesaleRules?.length} ${
                         (storeData?.wholesaleRules?.length ?? 0) === 1
                           ? "policy"
@@ -164,6 +170,8 @@ export default function MoreHub() {
                       } active`
                     : "Auto-discount bulk buyers",
                 screen: "WholesalePricing" as keyof RootStackParamList,
+                locked: !canUseWholesale,
+                paywallFeature: FEATURES.WHOLESALE_PRICING,
               },
               {
                 id: "invoices",
@@ -228,14 +236,17 @@ export default function MoreHub() {
               {
                 id: "product-discounts",
                 icon: "pricetags-outline" as IoniconName,
-                tint: "#d1fae5",
-                iconColor: "#059669",
+                tint: canUseProductDiscounts ? "#d1fae5" : "#f3f4f6",
+                iconColor: canUseProductDiscounts ? "#059669" : "#9ca3af",
                 title: "Discounts",
-                subtitle:
-                  Number(storeData?.discountOnAllProducts) > 0
+                subtitle: !canUseProductDiscounts
+                  ? "Upgrade your plan to unlock"
+                  : Number(storeData?.discountOnAllProducts) > 0
                     ? `${Number(storeData?.discountOnAllProducts)}% off every product`
                     : "Store-wide or on the products you pick",
                 screen: "ProductDiscounts" as keyof RootStackParamList,
+                locked: !canUseProductDiscounts,
+                paywallFeature: FEATURES.PRODUCT_DISCOUNTS,
               },
               {
                 id: "discounts",

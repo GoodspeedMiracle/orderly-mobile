@@ -281,6 +281,7 @@ export default function ManageStoreScreen() {
   const { has: hasFeature } = useFeatures();
   const canUseLogo = hasFeature(FEATURES.STORE_LOGO);
   const canUseTypography = hasFeature(FEATURES.TYPOGRAPHY);
+  const canUseCurrencies = hasFeature(FEATURES.STORE_CURRENCIES);
   // Gates the four "Advanced Content" rows (Reviews / Featured /
   // Categories / Promo & Social) as a single bundle — the feature
   // copy in FEATURE_META already lists all four together so vendors
@@ -843,7 +844,14 @@ export default function ManageStoreScreen() {
                 }
                 tone="emerald"
                 configured={currenciesConfigured}
-                onPress={() => setShowCurrenciesModal(true)}
+                locked={!canUseCurrencies}
+                onPress={() => {
+                  if (!canUseCurrencies) {
+                    setPaywallFeature(FEATURES.STORE_CURRENCIES);
+                    return;
+                  }
+                  setShowCurrenciesModal(true);
+                }}
               />
 
               <SectionRow

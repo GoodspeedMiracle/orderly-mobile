@@ -15,6 +15,9 @@ import { useToast } from "react-native-toast-notifications";
 import { useRoute, type RouteProp } from "@react-navigation/native";
 
 import { ScreenHeader } from "../components/ScreenHeader";
+import { FeatureLockedView } from "../components/FeatureLockedView";
+import { useFeatures } from "../hooks/useFeatures";
+import { FEATURES } from "../lib/features";
 import SegmentCustomersView from "../components/SegmentCustomersView";
 import type { RootStackParamList } from "../navigation/types";
 import { ListSearchBar } from "../components/ListSearchBar";
@@ -188,6 +191,20 @@ function CustomerRow({
 export default function Customers() {
   const route = useRoute<RouteProp<RootStackParamList, "Customers">>();
   const segment = route.params?.segment;
+  // Plan gate. The list endpoint rejects ungated stores with the same
+  // key, so this is the affordance: the upgrade card, not an error.
+  const { has, isReady } = useFeatures();
+  if (isReady && !has(FEATURES.CUSTOMERS_LIST)) {
+    return (
+      <View className="flex-1 bg-gray-50">
+        <ScreenHeader title="Customers" />
+        <FeatureLockedView
+          feature={FEATURES.CUSTOMERS_LIST}
+          headline="Your customer list is a plan feature"
+        />
+      </View>
+    );
+  }
 
   // Growth Partner deep-link: render the segment-filtered view with the
   // wa.me broadcast instead of the full customer list.

@@ -48,6 +48,41 @@ export const FEATURES = {
    *  `Features.DISCOUNT_CODES`. */
   DISCOUNT_CODES: "discounts.codes",
 
+
+  /** Discounts module: the store-wide percentage and per-product
+   *  percentages. Boolean gate on the editor only; discounts already
+   *  live keep working on a lower plan. Separate from coupons
+   *  (DISCOUNT_CODES). Mirrors backend `Features.PRODUCT_DISCOUNTS`. */
+  PRODUCT_DISCOUNTS: "discounts.products",
+
+  /** Wholesale pricing: bulk-buy policies applied at checkout. Boolean
+   *  gate on the editor; live rules keep working on a lower plan.
+   *  Mirrors backend `Features.WHOLESALE_PRICING`. */
+  WHOLESALE_PRICING: "pricing.wholesale",
+
+  /** Customers module: the customer list with contact actions.
+   *  Boolean gate. Mirrors backend `Features.CUSTOMERS_LIST`. */
+  CUSTOMERS_LIST: "customers.list",
+
+  /** Storefront currencies: shoppers can view prices in dollars or
+   *  pounds. Boolean gate; ungated stores render naira only.
+   *  Mirrors backend `Features.STORE_CURRENCIES`. */
+  STORE_CURRENCIES: "store.currencies",
+
+  // Reports module. One key per section tab and one per period pill so
+  // a plan can say exactly which views and windows it includes.
+  ANALYTICS_SALES: "analytics.sales",
+  ANALYTICS_GROWTH: "analytics.growth",
+  ANALYTICS_CUSTOMERS: "analytics.customers",
+  ANALYTICS_RANGE_TODAY: "analytics.range.today",
+  ANALYTICS_RANGE_YESTERDAY: "analytics.range.yesterday",
+  ANALYTICS_RANGE_THIS_WEEK: "analytics.range.this_week",
+  ANALYTICS_RANGE_LAST_WEEK: "analytics.range.last_week",
+  ANALYTICS_RANGE_THIS_MONTH: "analytics.range.this_month",
+  ANALYTICS_RANGE_LAST_MONTH: "analytics.range.last_month",
+  ANALYTICS_RANGE_LAST_YEAR: "analytics.range.last_year",
+  ANALYTICS_RANGE_CUSTOM: "analytics.range.custom",
+
   // Storefront templates — one key per template. Plans declare the
   // templates they support by listing these keys in their FeatureKeys
   // JSON column. Trial vendors resolve as Unlimited so every template
@@ -306,6 +341,67 @@ export const FEATURE_META: Record<FeatureKey, FeatureMeta> = {
     ],
   },
 
+
+  [FEATURES.PRODUCT_DISCOUNTS]: {
+    label: "Discounts",
+    description:
+      "Run a sale without touching every product by hand. Set one store-wide percentage, or pick products and categories and discount them in one go. Shoppers see the old price struck through next to the new one.",
+    bullets: [
+      "One store-wide percentage, off every product",
+      "Pick products or a whole category and discount them together",
+      "Old price shown struck through, so the saving is obvious",
+      "Clear everything in one tap when the sale ends",
+    ],
+  },
+
+  [FEATURES.WHOLESALE_PRICING]: {
+    label: "Wholesale pricing",
+    description:
+      "Reward bulk buyers automatically. Set conditions like a minimum cart value or quantity and the discount applies itself at checkout, no code needed.",
+    bullets: [
+      "Minimum cart value, total quantity, or quantity of one product",
+      "Percent or flat-amount discounts",
+      "Applies itself at checkout, no coupon to share",
+      "When several policies qualify, the best one wins",
+    ],
+  },
+
+  [FEATURES.CUSTOMERS_LIST]: {
+    label: "Customers",
+    description:
+      "Every customer who has bought from you, in one list. Search by name, then call, message on WhatsApp, or email them straight from the row.",
+    bullets: [
+      "One list of everyone who has ordered from you",
+      "Call, WhatsApp, or email from the row",
+      "Search by name or number",
+      "See who is new and who keeps coming back",
+    ],
+  },
+
+  [FEATURES.STORE_CURRENCIES]: {
+    label: "Storefront currencies",
+    description:
+      "Sell to people abroad without the mental maths. Shoppers can view your prices in dollars or pounds at today's rate, while you are still paid in naira.",
+    bullets: [
+      "Prices in dollars or pounds, converted at today's rate",
+      "A small currency pill in your storefront header",
+      "Checkout and payouts stay in naira",
+      "Turn it on or off whenever you like",
+    ],
+  },
+
+  [FEATURES.ANALYTICS_SALES]: analyticsSectionMeta("Sales", "revenue, orders, average order value, and your best sellers"),
+  [FEATURES.ANALYTICS_GROWTH]: analyticsSectionMeta("Growth", "how this period compares with the one before it"),
+  [FEATURES.ANALYTICS_CUSTOMERS]: analyticsSectionMeta("Customers", "revenue per customer, repeat orders, and your top customers"),
+  [FEATURES.ANALYTICS_RANGE_TODAY]: analyticsRangeMeta("Today"),
+  [FEATURES.ANALYTICS_RANGE_YESTERDAY]: analyticsRangeMeta("Yesterday"),
+  [FEATURES.ANALYTICS_RANGE_THIS_WEEK]: analyticsRangeMeta("This week"),
+  [FEATURES.ANALYTICS_RANGE_LAST_WEEK]: analyticsRangeMeta("Last week"),
+  [FEATURES.ANALYTICS_RANGE_THIS_MONTH]: analyticsRangeMeta("This month"),
+  [FEATURES.ANALYTICS_RANGE_LAST_MONTH]: analyticsRangeMeta("Last month"),
+  [FEATURES.ANALYTICS_RANGE_LAST_YEAR]: analyticsRangeMeta("Last year"),
+  [FEATURES.ANALYTICS_RANGE_CUSTOM]: analyticsRangeMeta("Custom range"),
+
   // Template paywall entries. Generic across templates because the
   // *distinguishing detail* (which plan + price) comes from the
   // plan-list fetch surfaced via the trial info sheet.
@@ -335,6 +431,20 @@ export const FEATURE_META: Record<FeatureKey, FeatureMeta> = {
   [FEATURES.TEMPLATE_ARENA]: templatePaywallMeta("Arena"),
   [FEATURES.TEMPLATE_VIVID]: templatePaywallMeta("Vivid"),
 };
+
+function analyticsSectionMeta(name: string, detail: string): FeatureMeta {
+  return {
+    label: `Reports: ${name}`,
+    description: `The ${name} section of your reports (${detail}) is part of a higher plan. Upgrade to open it.`,
+  };
+}
+
+function analyticsRangeMeta(name: string): FeatureMeta {
+  return {
+    label: `Reports period: ${name}`,
+    description: `Viewing your reports for "${name}" is part of a higher plan. Upgrade to unlock more periods.`,
+  };
+}
 
 function templatePaywallMeta(name: string): FeatureMeta {
   return {

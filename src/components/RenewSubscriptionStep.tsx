@@ -351,6 +351,17 @@ export default function RenewSubscriptionStep({
                   <Text className="text-[10.5px] text-gray-500 mt-0.5">
                     {cycleLabel(billingCycle)}
                   </Text>
+                  {/* Like-for-like monthly figure on the longer cycles, so
+                      the vendor can compare against the monthly tab
+                      without doing the division. */}
+                  {billingCycle !== "Monthly" && plan.price > 0 && (
+                    <Text className="text-[11px] font-semibold text-gray-600 mt-1">
+                      ₦{Math.round(
+                        priceInfo.price / (billingCycle === "Quarterly" ? 3 : 12),
+                      ).toLocaleString()}
+                      <Text className="font-medium text-gray-400"> / month</Text>
+                    </Text>
+                  )}
                   {/* Yearly savings reinforcement — vendors think in
                       money, not percentages, so we show the absolute
                       naira amount they save vs. paying monthly × 12. */}

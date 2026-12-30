@@ -14,6 +14,9 @@ import * as Haptics from "expo-haptics";
 import { useToast } from "react-native-toast-notifications";
 
 import { ScreenHeader } from "../components/ScreenHeader";
+import { FeatureLockedView } from "../components/FeatureLockedView";
+import { useFeatures } from "../hooks/useFeatures";
+import { FEATURES } from "../lib/features";
 import { AppImage } from "../components/AppImage";
 import { BottomSheet } from "../components/BottomSheet";
 import ProductPickerSheet from "../components/ProductPickerSheet";
@@ -75,6 +78,10 @@ type SheetTarget =
 export default function ProductDiscounts() {
   const toast = useToast();
   const { storeData, fetchVendorData } = useVendor();
+  // Plan gate on the editor. Discounts already applied keep showing on
+  // the storefront on a lower plan; the write endpoints reject too.
+  const { has, isReady } = useFeatures();
+  const locked = isReady && !has(FEATURES.PRODUCT_DISCOUNTS);
   const invalidateProducts = useInvalidateProducts();
 
   const [overview, setOverview] = useState<ProductDiscountOverview | null>(null);
@@ -268,7 +275,12 @@ export default function ProductDiscounts() {
     <View className="flex-1 bg-gray-50">
       <ScreenHeader title="Discounts" />
 
-      {loading && !overview ? (
+      {locked ? (
+        <FeatureLockedView
+          feature={FEATURES.PRODUCT_DISCOUNTS}
+          headline="Discounts are a plan feature"
+        />
+      ) : loading && !overview ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color="#2563eb" />
         </View>

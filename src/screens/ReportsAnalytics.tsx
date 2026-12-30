@@ -35,6 +35,10 @@ import {
   StorePerformanceReportData,
 } from "../api/vendor/vendor.types";
 import { CustomDateRangeModal } from "../components/CustomDateRangeModal";
+import { FeaturePaywallSheet } from "../components/FeaturePaywallSheet";
+import { useFeatures } from "../hooks/useFeatures";
+import { type FeatureKey } from "../lib/features";
+import { RANGE_FEATURE, VIEW_FEATURE } from "../lib/analyticsGates";
 
 type ScreenNavigationProp = NativeStackNavigationProp<
   RootStackParamList,
@@ -222,6 +226,31 @@ export default function ReportsAnalytics({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [activeView, setActiveView] = useState<AnalyticsView>("sales");
   const [period, setPeriod] = useState<Period>("thismonth");
+
+  // Plan gates: each section tab and each period pill has its own key
+  // (set per plan in the admin). Locked pills and tabs stay visible with
+  // a padlock and open the paywall instead of switching.
+  const { has, isReady } = useFeatures();
+  const [paywallFeature, setPaywallFeature] = useState<FeatureKey | null>(null);
+  const viewAllowed = (v: AnalyticsView) => !isReady || has(VIEW_FEATURE[v]);
+  const periodAllowed = (p: Period) => !isReady || has(RANGE_FEATURE[p]);
+
+  // If the plan does not include the default window or the default
+  // tab, move to the first one it does include, so the screen never
+  // sits on a locked selection.
+  useEffect(() => {
+    if (!isReady) return;
+    if (!periodAllowed(period)) {
+      const first = PERIODS.find((p) => p.value !== "custom" && periodAllowed(p.value))
+        ?? PERIODS.find((p) => periodAllowed(p.value));
+      if (first && first.value !== "custom") setPeriod(first.value);
+    }
+    if (!viewAllowed(activeView)) {
+      const firstView = (["sales", "growth", "customers"] as AnalyticsView[]).find(viewAllowed);
+      if (firstView) setActiveView(firstView);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isReady, has]);
   const [data, setData] = useState<StorePerformanceReportData | null>(null);
   const [expensesTotal, setExpensesTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -305,6 +334,10 @@ export default function ReportsAnalytics({ navigation }: Props) {
 
   const handlePeriodTap = (p: Period) => {
     haptic();
+    if (!periodAllowed(p)) {
+      setPaywallFeature(RANGE_FEATURE[p]);
+      return;
+    }
     if (p === "custom") {
       // Tapping "Custom" always opens the picker — even if `custom` is
       // already the active preset — so the vendor can adjust the
@@ -523,6 +556,7 @@ export default function ReportsAnalytics({ navigation }: Props) {
         >
           {PERIODS.map((p) => {
             const isActive = period === p.value;
+            const isLocked = !periodAllowed(p.value);
             return (
               <Pressable
                 key={p.value}
@@ -531,17 +565,23 @@ export default function ReportsAnalytics({ navigation }: Props) {
                   paddingHorizontal: 14,
                   paddingVertical: 8,
                   borderRadius: 999,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
                   backgroundColor: isActive ? "#0f172a" : "#ffffff",
                   borderWidth: StyleSheet.hairlineWidth,
                   borderColor: isActive ? "#0f172a" : HAIRLINE,
                 }}
               >
+                {isLocked && (
+                  <Ionicons name="lock-closed" size={11} color="#94a3b8" />
+                )}
                 <Text
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     fontSize: 13,
                     letterSpacing: -0.1,
-                    color: isActive ? "#ffffff" : "#334155",
+                    color: isActive ? "#ffffff" : isLocked ? "#94a3b8" : "#334155",
                   }}
                 >
                   {p.label}
@@ -583,17 +623,24 @@ export default function ReportsAnalytics({ navigation }: Props) {
             ] as { id: AnalyticsView; label: string }[]
           ).map((tab) => {
             const isActive = activeView === tab.id;
+            const isLocked = !viewAllowed(tab.id);
             return (
               <Pressable
                 key={tab.id}
                 onPress={() => {
                   haptic();
+                  if (isLocked) {
+                    setPaywallFeature(VIEW_FEATURE[tab.id]);
+                    return;
+                  }
                   setActiveView(tab.id);
                 }}
                 className="flex-1 items-center justify-center"
                 style={{
                   paddingVertical: 9,
                   borderRadius: 10,
+                  flexDirection: "row",
+                  gap: 5,
                   backgroundColor: isActive ? "#ffffff" : "transparent",
                   shadowColor: "#0f172a",
                   shadowOffset: { width: 0, height: 1 },
@@ -602,12 +649,15 @@ export default function ReportsAnalytics({ navigation }: Props) {
                   elevation: isActive ? 1 : 0,
                 }}
               >
+                {isLocked && (
+                  <Ionicons name="lock-closed" size={11} color="#94a3b8" />
+                )}
                 <Text
                   style={{
                     fontFamily: "PlusJakartaSans_600SemiBold",
                     fontSize: 13,
                     letterSpacing: -0.1,
-                    color: isActive ? "#0f172a" : "#64748b",
+                    color: isActive ? "#0f172a" : isLocked ? "#94a3b8" : "#64748b",
                   }}
                 >
                   {tab.label}
@@ -702,6 +752,12 @@ export default function ReportsAnalytics({ navigation }: Props) {
         initialFrom={customFrom}
         initialTo={customTo}
         onApply={handleCustomApply}
+      />
+
+      <FeaturePaywallSheet
+        visible={paywallFeature != null}
+        feature={paywallFeature}
+        onClose={() => setPaywallFeature(null)}
       />
     </SafeAreaView>
   );

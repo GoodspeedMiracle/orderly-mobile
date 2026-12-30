@@ -504,6 +504,17 @@ export default function Home() {
     navigation.navigate('Expenses');
   }, [canUseExpenses, navigation, tap]);
 
+  // Customers is a plan feature as well (mirrors the web sidebar gate).
+  const canUseCustomers = hasFeature(FEATURES.CUSTOMERS_LIST);
+  const handleOpenCustomers = useCallback(() => {
+    tap();
+    if (!canUseCustomers) {
+      setPaywallFeature(FEATURES.CUSTOMERS_LIST);
+      return;
+    }
+    navigation.navigate('Customers');
+  }, [canUseCustomers, navigation, tap]);
+
   const handleQuickAction = useCallback(
     (screen: keyof RootStackParamList, params?: any) => {
       tap();
@@ -1408,8 +1419,9 @@ export default function Home() {
                 icon: 'people-outline',
                 tint: '#d1fae5',
                 iconColor: '#059669',
-                badge: totalCustomers,
-                onPress: () => handleQuickAction('Customers'),
+                badge: canUseCustomers ? totalCustomers : undefined,
+                locked: !canUseCustomers,
+                onPress: handleOpenCustomers,
               },
               {
                 key: 'website',

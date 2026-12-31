@@ -299,8 +299,14 @@ export default function SubscriptionBilling() {
     if (isFree) {
       return { label: "Choose a plan", icon: "rocket-outline" as const };
     }
+    // Last week before expiry, Android only: the reminders say "renew",
+    // so the button does too. iOS plans auto-renew through Apple and
+    // the same product cannot be bought again, so it keeps "Upgrade".
+    if (isExpiringSoon && Platform.OS !== "ios") {
+      return { label: "Renew plan", icon: "card-outline" as const };
+    }
     return { label: "Upgrade plan", icon: "trending-up-outline" as const };
-  }, [statusKind, isTrial, isFree]);
+  }, [statusKind, isTrial, isFree, isExpiringSoon]);
 
   const handlePrimaryCta = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
@@ -315,7 +321,17 @@ export default function SubscriptionBilling() {
       // default) when they convert. Without this, a trial user finds
       // their auto-assigned starter plan greyed out as "current".
       // The free plan is not a paid plan either: every plan is selectable.
-      currentPlanActive: hasSubscription && !isExpired && !isTrial && !isFree,
+      // Nor is the last week before expiry on Android: the vendor is being
+      // told to renew, so the current plan must be selectable. The server
+      // starts the new period at the current expiry. iOS keeps the gate
+      // because Apple handles renewal and the same product cannot be
+      // bought twice.
+      currentPlanActive:
+        hasSubscription &&
+        !isExpired &&
+        !isTrial &&
+        !isFree &&
+        !(isExpiringSoon && Platform.OS !== "ios"),
     } as any);
   };
 

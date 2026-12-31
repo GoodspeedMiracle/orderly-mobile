@@ -69,6 +69,11 @@ export const FEATURES = {
    *  Mirrors backend `Features.STORE_CURRENCIES`. */
   STORE_CURRENCIES: "store.currencies",
 
+  /** Storefront WhatsApp chat: the floating chat button on every public
+   *  page. Boolean gate; ungated stores never show the button.
+   *  Mirrors backend `Features.STORE_WHATSAPP_CHAT`. */
+  STORE_WHATSAPP_CHAT: "store.whatsapp_chat",
+
   // Reports module. One key per section tab and one per period pill so
   // a plan can say exactly which views and windows it includes.
   ANALYTICS_SALES: "analytics.sales",
@@ -386,6 +391,18 @@ export const FEATURE_META: Record<FeatureKey, FeatureMeta> = {
       "Prices in dollars or pounds, converted at today's rate",
       "A small currency pill in your storefront header",
       "Checkout and payouts stay in naira",
+      "Turn it on or off whenever you like",
+    ],
+  },
+
+  [FEATURES.STORE_WHATSAPP_CHAT]: {
+    label: "WhatsApp chat button",
+    description:
+      "A floating WhatsApp button on every page of your storefront. One tap and the customer is chatting with you, with a greeting that names your store already typed.",
+    bullets: [
+      "Shows on every storefront page except checkout",
+      "Opens a chat with your business number, greeting prefilled",
+      "Choose the number it opens, or use your store phone",
       "Turn it on or off whenever you like",
     ],
   },

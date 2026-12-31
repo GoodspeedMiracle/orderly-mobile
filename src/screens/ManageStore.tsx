@@ -282,6 +282,7 @@ export default function ManageStoreScreen() {
   const canUseLogo = hasFeature(FEATURES.STORE_LOGO);
   const canUseTypography = hasFeature(FEATURES.TYPOGRAPHY);
   const canUseCurrencies = hasFeature(FEATURES.STORE_CURRENCIES);
+  const canUseWhatsappChat = hasFeature(FEATURES.STORE_WHATSAPP_CHAT);
   // Gates the four "Advanced Content" rows (Reviews / Featured /
   // Categories / Promo & Social) as a single bundle — the feature
   // copy in FEATURE_META already lists all four together so vendors
@@ -866,7 +867,14 @@ export default function ManageStoreScreen() {
                 }
                 tone="emerald"
                 configured={!whatsappChatHidden && !!whatsappChatNumber}
-                onPress={() => setShowWhatsappChatModal(true)}
+                locked={!canUseWhatsappChat}
+                onPress={() => {
+                  if (!canUseWhatsappChat) {
+                    setPaywallFeature(FEATURES.STORE_WHATSAPP_CHAT);
+                    return;
+                  }
+                  setShowWhatsappChatModal(true);
+                }}
               />
 
               <SectionRow

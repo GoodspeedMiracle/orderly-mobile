@@ -121,7 +121,7 @@ export default function RenewSubscriptionStep({
   const cycleTabs = useMemo(() => {
     const tabs: { key: BillingCycle; label: string; badge: string | null }[] = [
       { key: "Quarterly", label: "Quarterly", badge: null },
-      { key: "HalfYearly", label: "6 months", badge: "Save 5%" },
+      { key: "HalfYearly", label: "6 months", badge: null },
       { key: "Yearly", label: "Yearly", badge: "Save 10%" },
     ];
     if (Platform.OS !== "ios") return tabs;

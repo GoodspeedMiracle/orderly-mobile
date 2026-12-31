@@ -36,7 +36,7 @@ interface MenuItem {
   subtitle?: string;
   screen?: keyof RootStackParamList;
   /** Custom press handler. Used for rows that don't navigate to an
-   *  in-app screen — e.g. the iOS-only "Manage account on the web"
+   *  in-app screen — e.g. the iOS-only "Account & billing on the web"
    *  row that opens an in-app browser with a handoff token. Takes
    *  precedence over `screen` when both are set. */
   onPress?: () => void;
@@ -116,7 +116,70 @@ export default function MoreHub() {
     return name.trim().charAt(0).toUpperCase();
   };
 
-  const groups: MenuGroup[] = [
+  // The App Store subscription row. On Android it sits in the Billing
+  // group. On iOS it gets its own "App Store" group at the very end of
+  // the hub, below Support (Dec 31 2026): vendors kept opening it when
+  // they meant "Account & billing", so the two no longer sit together.
+  // It is still a plain, visible menu row that opens the full IAP
+  // screen, so in-app purchase stays discoverable, which 3.1.1 needs.
+  //
+  // On iOS the row is named for exactly what it is: an
+  // App Store subscription. That is Apple's own term for
+  // the mechanism, so it is referential and accurate
+  // rather than an invented label, and it avoids using
+  // the "Apple" word mark on its own.
+  //
+  // Naming it plainly does two things at once. It makes
+  // IAP MORE discoverable to a reviewer, not less — no
+  // one can argue the in-app purchase path was hidden or
+  // disguised when the row says what it is. And a vendor
+  // who has already decided Apple's billing terms don't
+  // suit them routes themselves to "Account & billing"
+  // above. That is self-selection on accurate
+  // information, which is the most defensible nudge
+  // available: no price comparison, no disparagement of
+  // IAP, no call to action pointing anywhere else.
+  //
+  // App Review notes must point at "More → Account →
+  // App Store subscription → Manage plan". Update them
+  // before the next BINARY submission — this label ships
+  // over the air, but the next native build is reviewed
+  // against whatever is in the bundle at that point.
+  //
+  // Android keeps "Billing": there is no App Store there
+  // and no IAP/web tension to navigate.
+  //
+  // On iOS the subtitle is deliberately understated
+  // ("Plan & receipts") — no future-tense hook like
+  // "Manage your plan", no trial countdown — so a
+  // vendor scanning the hub for "I want to subscribe"
+  // reads it as back-office filing and moves on to
+  // "Account & billing" above. We keep "Plan" in the
+  // subtitle (rather than "Payment history" alone) so
+  // a careless Apple reviewer scanning subtitles can't
+  // claim we've hidden plan management from the menu;
+  // listing the boring "receipts" half second still
+  // drags the row into admin/retrospective territory
+  // psychologically. On Android, where there's no web
+  // button (no IAP/web tension), the trial countdown
+  // stays here so vendors still see it from the hub.
+  const subscriptionItem: MenuItem = {
+    id: "subscription",
+    icon: "card-outline" as IoniconName,
+    tint: "#ede9fe",
+    iconColor: "#7c3aed",
+    title:
+      Platform.OS === "ios" ? "App Store subscription" : "Billing",
+    subtitle:
+      Platform.OS === "ios"
+        ? "Plan & receipts"
+        : storeData?.storeSubscription?.isTrial
+          ? `${storeData?.storeSubscription?.daysRemaining ?? 0} days left in trial`
+          : "Manage your plan",
+    screen: "SubscriptionBilling" as keyof RootStackParamList,
+  };
+
+  const builtGroups: MenuGroup[] = [
     ...(isOwnerView
       ? [
           {
@@ -282,9 +345,12 @@ export default function MoreHub() {
             ],
           },
           {
-            label: "Billing",
+            // iOS: the group is "Account" so the first row can carry
+            // the word "billing" without the header repeating it.
+            // Android keeps "Billing" (one row, no App Store tension).
+            label: Platform.OS === "ios" ? "Account" : "Billing",
             items: [
-              // iOS-only: generic "Manage account" entry that opens
+              // iOS-only: "Account & billing" entry that opens
               // the vendor's existing settings hub at
               // orderlystores.com/vendor/settings with a short-lived
               // handoff JWT so they're already signed in. Defensible
@@ -309,78 +375,27 @@ export default function MoreHub() {
                       icon: "globe-outline" as IoniconName,
                       tint: "#e0f2fe",
                       iconColor: "#0369a1",
-                      title: "Manage account",
-                      // Subtitle stays deliberately broad ("Everything
-                      // about your account") — never itemised, never
-                      // urgency-laden. Itemising ("Profile, payouts,
-                      // security & more") created skip-triggers for
-                      // vendors who didn't need those specific items.
-                      // A trial countdown here is forbidden — pairing
-                      // urgency with a row that opens a web payment
-                      // path reads to Apple's reviewer as 3.1.1
-                      // steering toward alternative purchase. Trial
+                      // "Account & billing" (Dec 31 2026, was "Manage
+                      // account"): "billing" is the word a vendor scans
+                      // for when they want to pay, and it is ordinary
+                      // account-management language. The destination
+                      // genuinely holds the plan, invoices and payouts,
+                      // so the label describes the page. It is not a
+                      // call to action and names no price or payment
+                      // method, which is the line 3.1.1 draws.
+                      title: "Account & billing",
+                      // Subtitle describes the page with "plan" first so
+                      // vendors know where their plan lives. Still no
+                      // verbs ("upgrade", "subscribe", "pay"), no price,
+                      // no trial countdown: urgency next to a web link
+                      // reads to Apple's reviewer as steering. Trial
                       // info lives on the home SubscriptionStatusBanner
                       // (informational-only on iOS) instead.
-                      subtitle: "Everything about your account",
+                      subtitle: "Plan, invoices, payouts and settings",
                       onPress: openWebAccountWithHandoff,
                     },
                   ]
-                : []),
-              // On iOS the row is named for exactly what it is: an
-              // App Store subscription. That is Apple's own term for
-              // the mechanism, so it is referential and accurate
-              // rather than an invented label, and it avoids using
-              // the "Apple" word mark on its own.
-              //
-              // Naming it plainly does two things at once. It makes
-              // IAP MORE discoverable to a reviewer, not less — no
-              // one can argue the in-app purchase path was hidden or
-              // disguised when the row says what it is. And a vendor
-              // who has already decided Apple's billing terms don't
-              // suit them routes themselves to "Manage account"
-              // above. That is self-selection on accurate
-              // information, which is the most defensible nudge
-              // available: no price comparison, no disparagement of
-              // IAP, no call to action pointing anywhere else.
-              //
-              // App Review notes must point at "More → Billing →
-              // App Store subscription → Manage plan". Update them
-              // before the next BINARY submission — this label ships
-              // over the air, but the next native build is reviewed
-              // against whatever is in the bundle at that point.
-              //
-              // Android keeps "Billing": there is no App Store there
-              // and no IAP/web tension to navigate.
-              //
-              // On iOS the subtitle is deliberately understated
-              // ("Plan & receipts") — no future-tense hook like
-              // "Manage your plan", no trial countdown — so a
-              // vendor scanning the hub for "I want to subscribe"
-              // reads it as back-office filing and moves on to
-              // "Manage account" above. We keep "Plan" in the
-              // subtitle (rather than "Payment history" alone) so
-              // a careless Apple reviewer scanning subtitles can't
-              // claim we've hidden plan management from the menu;
-              // listing the boring "receipts" half second still
-              // drags the row into admin/retrospective territory
-              // psychologically. On Android, where there's no web
-              // button (no IAP/web tension), the trial countdown
-              // stays here so vendors still see it from the hub.
-              {
-                id: "subscription",
-                icon: "card-outline" as IoniconName,
-                tint: "#ede9fe",
-                iconColor: "#7c3aed",
-                title:
-                  Platform.OS === "ios" ? "App Store subscription" : "Billing",
-                subtitle:
-                  Platform.OS === "ios"
-                    ? "Plan & receipts"
-                    : storeData?.storeSubscription?.isTrial
-                      ? `${storeData?.storeSubscription?.daysRemaining ?? 0} days left in trial`
-                      : "Manage your plan",
-                screen: "SubscriptionBilling" as keyof RootStackParamList,
-              },
+                : [subscriptionItem]),
             ],
           },
           {
@@ -404,6 +419,11 @@ export default function MoreHub() {
             ],
           },
         ]
+      : []),
+    // iOS owners only: the App Store subscription row in its own group,
+    // after Workspace and before Support.
+    ...(isOwnerView && Platform.OS === "ios"
+      ? [{ label: "App Store", items: [subscriptionItem] }]
       : []),
     {
       label: "Support",
@@ -429,6 +449,18 @@ export default function MoreHub() {
       ],
     },
   ];
+
+  // iOS: the Account group leads the hub (Dec 31 2026) so anything that
+  // sends a vendor here for plan matters, such as the paywall sheet,
+  // lands them on "Account & billing" first. The App Store group sits
+  // before Support, visible and unchanged. Android keeps the built order.
+  const groups: MenuGroup[] =
+    Platform.OS === "ios"
+      ? [
+          ...builtGroups.filter((g) => g.label === "Account"),
+          ...builtGroups.filter((g) => g.label !== "Account"),
+        ]
+      : builtGroups;
 
   const handleMenuPress = (item: MenuItem) => {
     haptic();

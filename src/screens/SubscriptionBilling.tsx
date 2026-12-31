@@ -585,7 +585,7 @@ export default function SubscriptionBilling() {
                     copy, three clicks from this button lands a
                     reviewer on Paystack via web (web settings →
                     Billing → /vendor/subscription → Upgrade). The
-                    MoreHub "Manage account" entry already gives
+                    MoreHub "Account & billing" entry already gives
                     vendors a defensible web path framed as account
                     management (not payment-flow). Keep this commented
                     until we have App Review approval; uncomment if
@@ -598,7 +598,7 @@ export default function SubscriptionBilling() {
                   >
                     <Ionicons name="globe-outline" size={15} color="#374151" />
                     <Text className="text-gray-700 font-semibold text-[14px]">
-                      Manage account on the web
+                      Account & billing on the web
                     </Text>
                   </Pressable>
                 )}

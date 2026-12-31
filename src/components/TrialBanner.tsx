@@ -141,29 +141,26 @@ export function TrialBanner({ onPress }: Props = {}) {
 
   const days = Math.max(0, Number(sub.daysRemaining) || 0);
   const tone = pickTone(days);
+  const BodyWrapper: any = IS_IOS ? View : Pressable;
 
+  // On iOS the banner is informational only and leads nowhere, the
+  // same as SubscriptionStatusBanner: no route to the billing screen,
+  // no explainer. Vendors find billing themselves under More. This
+  // keeps every Home banner free of any purchase path on iOS.
   const handleBodyPress = () => {
+    if (IS_IOS) return;
     haptic();
     if (onPress) {
       onPress();
-    } else if (IS_IOS) {
-      // iOS routes to the status screen (SubscriptionBilling), where
-      // the only path forward is the neutral "Manage subscription"
-      // web link. The in-app purchase flow (SubscriptionFlow) must
-      // not be reachable on iOS.
-      navigation.navigate("SubscriptionBilling" as any, {});
     } else {
       navigation.navigate("SubscriptionFlow", {});
     }
   };
 
   const handleCtaPress = () => {
+    if (IS_IOS) return;
     haptic();
-    if (IS_IOS) {
-      navigation.navigate("SubscriptionBilling" as any, {});
-    } else {
-      navigation.navigate("SubscriptionFlow", {});
-    }
+    navigation.navigate("SubscriptionFlow", {});
   };
 
   return (
@@ -179,10 +176,12 @@ export function TrialBanner({ onPress }: Props = {}) {
         elevation: 2,
       }}
     >
-      {/* Body — tap opens the trial-welcome explainer (or whatever the
-          parent wired up via onPress). */}
-      <Pressable
-        onPress={handleBodyPress}
+      {/* Body — on Android a tap opens the trial-welcome explainer (or
+          whatever the parent wired up via onPress). On iOS it is a
+          plain View so there is no pressed state on a surface that
+          does nothing. */}
+      <BodyWrapper
+        {...(IS_IOS ? {} : { onPress: handleBodyPress })}
         className="flex-1 flex-row items-center px-4 py-3.5"
       >
         <View
@@ -214,7 +213,7 @@ export function TrialBanner({ onPress }: Props = {}) {
             {formatMeta(days)}
           </Text>
         </View>
-      </Pressable>
+      </BodyWrapper>
 
       {/* CTA pill — labelled neutrally on iOS ("Manage") because Apple
           guideline 3.1.3 forbids surfacing "Upgrade"/"Subscribe" calls

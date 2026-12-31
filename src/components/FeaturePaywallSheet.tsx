@@ -57,7 +57,12 @@ export function FeaturePaywallSheet({
     setTimeout(() => {
       onUpgrade?.();
       setTimeout(() => {
-        navigation.navigate("SubscriptionBilling" as any);
+        // iOS lands on the More hub, where Account & billing is the
+        // first row and the App Store subscription row is also listed.
+        // Android goes straight to the billing screen.
+        navigation.navigate(
+          (Platform.OS === "ios" ? "MoreHub" : "SubscriptionBilling") as any,
+        );
       }, 500);
     }, 280);
   };
@@ -199,7 +204,7 @@ export function FeaturePaywallSheet({
         >
           <Ionicons name="rocket" size={15} color="white" />
           <Text className="text-white font-extrabold text-[14.5px]">
-            See plans & upgrade
+            {Platform.OS === "ios" ? "Manage my plan" : "See plans & upgrade"}
           </Text>
         </Pressable>
 

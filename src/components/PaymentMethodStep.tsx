@@ -905,7 +905,7 @@ export default function PaymentMethodStep({
             >
               <Ionicons name="open-outline" size={14} color="#1d4ed8" />
               <Text className="text-blue-700 font-bold text-[13px]">
-                Manage account on the web
+                Account & billing on the web
               </Text>
             </Pressable>
           </View>

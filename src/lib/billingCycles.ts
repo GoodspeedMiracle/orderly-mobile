@@ -4,7 +4,7 @@
  * and the web picker, so change all three together.
  *
  *   Quarterly   3 months   full price
- *   HalfYearly  6 months   5% off
+ *   HalfYearly  6 months   full price
  *   Yearly      12 months  10% off
  *
  * Monthly is no longer sold (Dec 2026) but older subscriptions and
@@ -22,7 +22,7 @@ export const CYCLE_MONTHS: Record<BillingCycle, number> = {
 export const CYCLE_DISCOUNT_PERCENT: Record<BillingCycle, number> = {
   Monthly: 0,
   Quarterly: 0,
-  HalfYearly: 5,
+  HalfYearly: 0,
   Yearly: 10,
 };
 

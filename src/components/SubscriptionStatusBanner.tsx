@@ -247,7 +247,7 @@ export function SubscriptionStatusBanner() {
 
         {/* CTA pill is Android-only. On iOS the banner is purely
             informational — vendors navigate to More themselves,
-            which puts "Manage account" (web) psychologically first. */}
+            which puts "Account & billing" (web) psychologically first. */}
         {!IS_IOS && (
           <View
             className="ml-2 flex-row items-center gap-1 rounded-full px-3 h-8"

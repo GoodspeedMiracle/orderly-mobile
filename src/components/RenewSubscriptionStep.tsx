@@ -121,8 +121,8 @@ export default function RenewSubscriptionStep({
   const cycleTabs = useMemo(() => {
     const tabs: { key: BillingCycle; label: string; badge: string | null }[] = [
       { key: "Quarterly", label: "Quarterly", badge: null },
-      { key: "HalfYearly", label: "6 months", badge: "5% off" },
-      { key: "Yearly", label: "Yearly", badge: "10% off" },
+      { key: "HalfYearly", label: "6 months", badge: "Save 5%" },
+      { key: "Yearly", label: "Yearly", badge: "Save 10%" },
     ];
     if (Platform.OS !== "ios") return tabs;
     return tabs.filter(
@@ -241,7 +241,7 @@ export default function RenewSubscriptionStep({
                   haptic();
                   setBillingCycle(tab.key);
                 }}
-                className={`flex-1 h-10 rounded-xl items-center justify-center flex-row gap-1.5 ${
+                className={`flex-1 h-12 rounded-xl items-center justify-center ${
                   isActive ? "bg-white" : ""
                 }`}
                 style={
@@ -264,13 +264,18 @@ export default function RenewSubscriptionStep({
                 >
                   {tab.label}
                 </Text>
-                {tab.badge && (
-                  <View className="bg-emerald-100 px-1.5 py-0.5 rounded">
-                    <Text className="text-[9px] font-extrabold text-emerald-700 tracking-wide">
-                      {tab.badge}
-                    </Text>
-                  </View>
-                )}
+                {/* Saving sits under the label so three pills fit a
+                    narrow phone without the text wrapping. */}
+                <Text
+                  numberOfLines={1}
+                  className={`mt-0.5 text-[10px] tracking-wide ${
+                    tab.badge
+                      ? `font-extrabold ${isActive ? "text-emerald-700" : "text-emerald-600/80"}`
+                      : "font-semibold text-gray-400"
+                  }`}
+                >
+                  {tab.badge ?? "Full price"}
+                </Text>
               </Pressable>
             );
           })}

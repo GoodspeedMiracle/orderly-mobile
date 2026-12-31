@@ -26,6 +26,13 @@ import { useInvalidateSubscriptionHistory } from "../hooks/useSubscriptionHistor
 import { useVendor } from "../../context/VendorContext";
 import { resolveAppleProductId } from "../lib/appleIapConfig";
 import {
+  type BillingCycle,
+  cycleBilledLabel,
+  cycleNoun,
+  monthsForCycle,
+  nextRenewalDateLabel,
+} from "../lib/billingCycles";
+import {
   purchaseAppleSubscription,
   finishAppleTransaction,
   fetchAppleSubscriptions,
@@ -53,12 +60,13 @@ type Props = {
     appleProductIdMonthly?: string | null;
     appleProductIdQuarterly?: string | null;
     appleProductIdYearly?: string | null;
+    appleProductIdHalfYearly?: string | null;
     /** Feature bullets — shown above the order summary so the user
      *  sees "what's included" at the moment of purchase. Required
      *  by 3.1.2 item #3. */
     features?: string[];
   };
-  billingCycle: "Monthly" | "Quarterly" | "Yearly";
+  billingCycle: BillingCycle;
   /** When present, this is a prorated upgrade: amount charged is
    *  quote.amountDue (not plan.price), the create-subscription call
    *  sets applyProrationCredit=true so the server re-computes and
@@ -77,41 +85,9 @@ const haptic = () => {
   }
 };
 
-const cycleLabel = (cycle: string) =>
-  cycle === "Monthly"
-    ? "Billed monthly"
-    : cycle === "Quarterly"
-    ? "Billed every 3 months"
-    : cycle === "Yearly"
-    ? "Billed yearly"
-    : `Billed ${cycle.toLowerCase()}`;
-
-/** Lowercase, period-of-renewal phrasing used inside the inline iOS
- *  auto-renew disclosure ("renews every <noun>"). Separate from
- *  `cycleLabel` because we don't want "billed" prefix there. */
-const cycleNoun = (cycle: string) =>
-  cycle === "Monthly"
-    ? "month"
-    : cycle === "Quarterly"
-      ? "3 months"
-      : cycle === "Yearly"
-        ? "year"
-        : cycle.toLowerCase();
-
-const cycleToDuration = (cycle: Props["billingCycle"]) =>
-  cycle === "Yearly" ? 12 : cycle === "Quarterly" ? 3 : 1;
-
-const nextRenewalDate = (cycle: string) => {
-  const d = new Date();
-  if (cycle === "Quarterly") d.setMonth(d.getMonth() + 3);
-  else if (cycle === "Yearly") d.setFullYear(d.getFullYear() + 1);
-  else d.setMonth(d.getMonth() + 1);
-  return d.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-};
+const cycleLabel = cycleBilledLabel;
+const cycleToDuration = monthsForCycle;
+const nextRenewalDate = nextRenewalDateLabel;
 
 // Tiny URL-search-param parser since RN doesn't expose URL on iOS reliably.
 function getRefFromUrl(url: string): string | null {

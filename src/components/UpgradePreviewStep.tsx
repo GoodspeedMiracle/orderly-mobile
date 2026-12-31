@@ -15,7 +15,11 @@ import { getUpgradeQuote } from "../api/vendor/vendor.api";
 import type { SubscriptionUpgradeQuote } from "../api/vendor/vendor.types";
 import SubscriptionLegalDisclosure from "./SubscriptionLegalDisclosure";
 
-type BillingCycle = "Monthly" | "Quarterly" | "Yearly";
+import {
+  type BillingCycle,
+  cycleNameForMonths,
+  monthsForCycle,
+} from "../lib/billingCycles";
 
 type Props = {
   plan: {
@@ -34,11 +38,19 @@ type Props = {
   onContinue: (quote: SubscriptionUpgradeQuote) => void;
 };
 
-const cycleToDuration = (cycle: BillingCycle) =>
-  cycle === "Yearly" ? 12 : cycle === "Quarterly" ? 3 : 1;
+const cycleToDuration = monthsForCycle;
 
 const cycleSuffix = (cycle: BillingCycle) =>
-  cycle === "Monthly" ? "month" : cycle === "Quarterly" ? "quarter" : "year";
+  cycle === "Monthly"
+    ? "month"
+    : cycle === "Quarterly"
+      ? "quarter"
+      : cycle === "HalfYearly"
+        ? "6 months"
+        : "year";
+
+const cycleAdverb = (cycle: BillingCycle) =>
+  cycle === "HalfYearly" ? "every 6 months" : cycle.toLowerCase();
 
 const haptic = () => {
   if (Platform.OS === "ios") {
@@ -288,7 +300,7 @@ export default function UpgradePreviewStep({
             >
               <View className="px-5 py-3.5 border-b border-gray-100">
                 <Text className="text-[13px] font-extrabold text-gray-900">
-                  {quote.newPlanName} — billed {billingCycle.toLowerCase()}
+                  {quote.newPlanName} — billed {cycleAdverb(billingCycle)}
                 </Text>
                 <Text className="text-[11px] text-gray-500 mt-0.5">
                   {quote.unusedDays > 0
@@ -341,18 +353,12 @@ export default function UpgradePreviewStep({
                     <Text className="text-[11px] text-amber-700/90 leading-[16px] mt-1 pl-[18px]">
                       Your unused {quote.currentPlanName ?? "current plan"} time
                       is worth more than this{" "}
-                      {quote.newDuration === 12
-                        ? "yearly"
-                        : quote.newDuration === 3
-                          ? "quarterly"
-                          : "monthly"}{" "}
-                      cycle, so ₦{quote.forfeitedCredit.toLocaleString()} of it
-                      won't carry over.
-                      {quote.newDuration < 3
-                        ? " Switch to Quarterly or Yearly to use it all."
-                        : quote.newDuration < 12
-                          ? " Switch to Yearly to use it all."
-                          : ""}
+                      {cycleNameForMonths(quote.newDuration)} cycle, so ₦
+                      {quote.forfeitedCredit.toLocaleString()} of it won't
+                      carry over.
+                      {quote.newDuration < 12
+                        ? " Pick a longer cycle to use it all."
+                        : ""}
                     </Text>
                   </View>
                 )}

@@ -8,6 +8,7 @@ import UpgradePreviewStep from "../components/UpgradePreviewStep";
 import PaymentMethodStep from "../components/PaymentMethodStep";
 import SubscriptionSuccessStep from "../components/SubscriptionSuccessStep";
 import type { SubscriptionUpgradeQuote } from "../api/vendor/vendor.types";
+import { type BillingCycle, priceForCycle } from "../lib/billingCycles";
 
 // Selected-plan snapshot threaded into PaymentMethodStep. Carries the
 // three Apple StoreKit product IDs so PaymentMethodStep can decide
@@ -20,6 +21,7 @@ type SelectedPlan = {
   appleProductIdMonthly?: string | null;
   appleProductIdQuarterly?: string | null;
   appleProductIdYearly?: string | null;
+  appleProductIdHalfYearly?: string | null;
   /** Plan feature bullets threaded into PaymentMethodStep so the
    *  payment screen can display "what you're getting" alongside the
    *  price. Required by guideline 3.1.2 item #3 ("Content/services
@@ -36,9 +38,7 @@ export default function SubscriptionFlowScreen() {
     "renew" | "upgrade" | "payment" | "success"
   >("renew");
   // Quarterly is the landing tab on every surface (web mirrors this).
-  const [cycle, setCycle] = useState<"Monthly" | "Quarterly" | "Yearly">(
-    "Quarterly"
-  );
+  const [cycle, setCycle] = useState<BillingCycle>("Quarterly");
   const [selectedPlan, setSelectedPlan] = useState<SelectedPlan>({
     id: null,
     name: route.params?.initialPlanName || "Pro",
@@ -75,10 +75,7 @@ export default function SubscriptionFlowScreen() {
             // explicitly passes false when the current sub has lapsed.
             currentPlanActive={currentPlanActive}
             onContinue={(plan, chosenCycle) => {
-              let finalPrice = plan.price;
-              if (chosenCycle === "Quarterly") finalPrice = plan.price * 3;
-              if (chosenCycle === "Yearly")
-                finalPrice = Math.round(plan.price * 12 * 0.9);
+              const finalPrice = priceForCycle(plan.price, chosenCycle);
 
               const nextPlan: SelectedPlan = {
                 id: plan.id,
@@ -87,6 +84,7 @@ export default function SubscriptionFlowScreen() {
                 appleProductIdMonthly: plan.appleProductIdMonthly,
                 appleProductIdQuarterly: plan.appleProductIdQuarterly,
                 appleProductIdYearly: plan.appleProductIdYearly,
+                appleProductIdHalfYearly: plan.appleProductIdHalfYearly,
                 features: plan.features,
               };
               setSelectedPlan(nextPlan);

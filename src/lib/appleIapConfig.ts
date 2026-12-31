@@ -1,14 +1,19 @@
 import type { ApiSubscriptionPlan } from "../api/vendor/vendor.types";
+import type { BillingCycle } from "./billingCycles";
+
+export type { BillingCycle } from "./billingCycles";
 
 /**
- * Minimum shape the resolver needs — just the three Apple product
- * ID fields. Callers can pass an `ApiSubscriptionPlan` or any
- * trimmed view that carries these three fields (e.g. the trimmed
- * `plan` object threaded into `PaymentMethodStep`).
+ * Minimum shape the resolver needs — just the Apple product ID
+ * fields, one per billing cycle. Callers can pass an
+ * `ApiSubscriptionPlan` or any trimmed view that carries these
+ * fields (e.g. the trimmed `plan` object threaded into
+ * `PaymentMethodStep`).
  */
 export interface PlanAppleIds {
   appleProductIdMonthly?: string | null;
   appleProductIdQuarterly?: string | null;
+  appleProductIdHalfYearly?: string | null;
   appleProductIdYearly?: string | null;
 }
 
@@ -32,8 +37,6 @@ export interface PlanAppleIds {
  * of truth — change product IDs in the DB / admin panel, no client
  * rebuild needed.
  */
-export type BillingCycle = "Monthly" | "Quarterly" | "Yearly";
-
 export function resolveAppleProductId(
   plan: PlanAppleIds | null | undefined,
   cycle: BillingCycle,
@@ -44,7 +47,9 @@ export function resolveAppleProductId(
       ? plan.appleProductIdMonthly
       : cycle === "Quarterly"
         ? plan.appleProductIdQuarterly
-        : plan.appleProductIdYearly;
+        : cycle === "HalfYearly"
+          ? plan.appleProductIdHalfYearly
+          : plan.appleProductIdYearly;
   // Treat empty string the same as missing — covers the case where
   // the DB column was written with "" instead of NULL.
   if (!raw || raw.trim().length === 0) return null;
@@ -67,10 +72,25 @@ export function collectAppleSkusFromPlans(
     for (const raw of [
       plan.appleProductIdMonthly,
       plan.appleProductIdQuarterly,
+      plan.appleProductIdHalfYearly,
       plan.appleProductIdYearly,
     ]) {
       if (raw && raw.trim().length > 0) set.add(raw);
     }
   }
   return Array.from(set);
+}
+
+/**
+ * Whether any plan in the list can be bought on Apple for the given
+ * cycle. iOS hides a billing-cycle tab when nothing is purchasable on
+ * it, so a cycle rolls out on iOS only once its App Store products
+ * exist (Paystack cycles on web and Android need no setup).
+ */
+export function anyPlanHasAppleProductFor(
+  plans: PlanAppleIds[] | null | undefined,
+  cycle: BillingCycle,
+): boolean {
+  if (!plans?.length) return false;
+  return plans.some((p) => resolveAppleProductId(p, cycle) != null);
 }

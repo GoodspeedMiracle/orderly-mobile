@@ -2,6 +2,7 @@ import { View, Text, Pressable, Platform } from "react-native";
 import { useEffect } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as Haptics from "expo-haptics";
+import { cycleDisplayName, nextRenewalDateLabel } from "../lib/billingCycles";
 
 type Props = {
   onDone: () => void;
@@ -29,17 +30,7 @@ export default function SubscriptionSuccessStep({
   const reference =
     paymentReference ?? `TRX-${Date.now().toString().slice(-7)}`;
 
-  const nextRenewal = (() => {
-    const d = new Date();
-    if (billingCycle === "Quarterly") d.setMonth(d.getMonth() + 3);
-    else if (billingCycle === "Yearly") d.setFullYear(d.getFullYear() + 1);
-    else d.setMonth(d.getMonth() + 1);
-    return d.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  })();
+  const nextRenewal = nextRenewalDateLabel(billingCycle);
 
   return (
     <View className="flex-1">
@@ -101,7 +92,7 @@ export default function SubscriptionSuccessStep({
             <View className="flex-row justify-between">
               <Text className="text-[12.5px] text-gray-500">Billing</Text>
               <Text className="text-[12.5px] font-bold text-gray-900">
-                {billingCycle}
+                {cycleDisplayName(billingCycle)}
               </Text>
             </View>
             <View className="flex-row justify-between">

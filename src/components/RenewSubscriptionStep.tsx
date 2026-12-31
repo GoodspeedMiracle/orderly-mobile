@@ -14,7 +14,14 @@ import { ApiSubscriptionPlan } from "../api/vendor/vendor.types";
 import { usePlans } from "../hooks/usePlans";
 import SubscriptionLegalDisclosure from "./SubscriptionLegalDisclosure";
 
-type BillingCycle = "Monthly" | "Quarterly" | "Yearly";
+import {
+  type BillingCycle,
+  CYCLE_MONTHS,
+  cyclePriceSuffix,
+  priceForCycle,
+  savingsForCycle,
+} from "../lib/billingCycles";
+import { anyPlanHasAppleProductFor } from "../lib/appleIapConfig";
 
 type Props = {
   selectedPlan: { name: string; price: number };
@@ -34,9 +41,6 @@ const haptic = () => {
     Haptics.selectionAsync().catch(() => {});
   }
 };
-
-const cycleLabel = (cycle: BillingCycle) =>
-  cycle === "Monthly" ? "/ month" : cycle === "Quarterly" ? "/ quarter" : "/ year";
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
 
@@ -104,13 +108,35 @@ export default function RenewSubscriptionStep({
 
   const calculatedPrices = useMemo(() => {
     return plans.reduce((acc, plan) => {
-      let price = plan.price;
-      if (billingCycle === "Quarterly") price = plan.price * 3;
-      else if (billingCycle === "Yearly") price = plan.price * 12 * 0.9;
-      acc[plan.id] = { price: Math.round(price) };
+      acc[plan.id] = { price: priceForCycle(plan.price, billingCycle) };
       return acc;
     }, {} as Record<string, { price: number }>);
   }, [plans, billingCycle]);
+
+  // Which cycles to offer. Monthly is no longer sold (Dec 2026); the
+  // shortest cycle is a quarter and Half-yearly sits between it and
+  // the year. On iOS a cycle only appears once at least one plan has
+  // an Apple product for it, because Apple is the only way to pay
+  // there and a tab with nothing purchasable would dead-end.
+  const cycleTabs = useMemo(() => {
+    const tabs: { key: BillingCycle; label: string; badge: string | null }[] = [
+      { key: "Quarterly", label: "Quarterly", badge: null },
+      { key: "HalfYearly", label: "6 months", badge: "5% off" },
+      { key: "Yearly", label: "Yearly", badge: "10% off" },
+    ];
+    if (Platform.OS !== "ios") return tabs;
+    return tabs.filter(
+      (t) => t.key === "Quarterly" || anyPlanHasAppleProductFor(plans, t.key),
+    );
+  }, [plans]);
+
+  // If the selected cycle disappears (iOS without a product for it),
+  // fall back to the first offered tab.
+  useEffect(() => {
+    if (!cycleTabs.some((t) => t.key === billingCycle)) {
+      setBillingCycle(cycleTabs[0]?.key ?? "Quarterly");
+    }
+  }, [cycleTabs, billingCycle, setBillingCycle]);
 
   // Resolve the vendor's current plan from the loaded list using the
   // name passed in via `initialPlan`. Used to mark cheaper plans as
@@ -206,14 +232,7 @@ export default function RenewSubscriptionStep({
       >
         {/* Billing cycle pills */}
         <View className="flex-row bg-gray-100 rounded-2xl p-1 mb-5">
-          {(
-            [
-              // Monthly is no longer offered (Dec 2026); the shortest
-              // cycle is a quarter. Web mirrors this.
-              { key: "Quarterly", label: "Quarterly", badge: null },
-              { key: "Yearly", label: "Yearly", badge: "Save 10%" },
-            ] as { key: BillingCycle; label: string; badge: string | null }[]
-          ).map((tab) => {
+          {cycleTabs.map((tab) => {
             const isActive = billingCycle === tab.key;
             return (
               <Pressable
@@ -238,6 +257,7 @@ export default function RenewSubscriptionStep({
                 }
               >
                 <Text
+                  numberOfLines={1}
                   className={`text-[13px] font-bold ${
                     isActive ? "text-gray-900" : "text-gray-500"
                   }`}
@@ -371,26 +391,26 @@ export default function RenewSubscriptionStep({
                     ₦{priceInfo.price.toLocaleString()}
                   </Text>
                   <Text className="text-[10.5px] text-gray-500 mt-0.5">
-                    {cycleLabel(billingCycle)}
+                    {cyclePriceSuffix(billingCycle)}
                   </Text>
                   {/* Like-for-like monthly figure on the longer cycles, so
-                      the vendor can compare against the monthly tab
-                      without doing the division. */}
+                      the vendor can compare cycles without doing the
+                      division. */}
                   {billingCycle !== "Monthly" && plan.price > 0 && (
                     <Text className="text-[11px] font-semibold text-gray-600 mt-1">
                       ₦{Math.round(
-                        priceInfo.price / (billingCycle === "Quarterly" ? 3 : 12),
+                        priceInfo.price / CYCLE_MONTHS[billingCycle],
                       ).toLocaleString()}
                       <Text className="font-medium text-gray-400"> / month</Text>
                     </Text>
                   )}
-                  {/* Yearly savings reinforcement — vendors think in
-                      money, not percentages, so we show the absolute
-                      naira amount they save vs. paying monthly × 12. */}
-                  {billingCycle === "Yearly" && plan.price > 0 && (
+                  {/* Savings reinforcement — vendors think in money, not
+                      percentages, so show the naira saved against paying
+                      the monthly price for the same months. */}
+                  {savingsForCycle(plan.price, billingCycle) > 0 && (
                     <View className="mt-1.5 px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-100">
                       <Text className="text-[10px] font-extrabold text-emerald-700 tracking-wide">
-                        Save ₦{Math.round(plan.price * 1.2).toLocaleString()}
+                        Save ₦{savingsForCycle(plan.price, billingCycle).toLocaleString()}
                       </Text>
                     </View>
                   )}

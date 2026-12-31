@@ -518,6 +518,7 @@ export interface ApiSubscriptionPlan {
   appleProductIdMonthly?: string | null;
   appleProductIdQuarterly?: string | null;
   appleProductIdYearly?: string | null;
+  appleProductIdHalfYearly?: string | null;
   /** Machine-readable feature keys this plan grants (mirrors backend
    *  `SubscriptionPlan.FeatureKeys`). Null means unlimited. Used by
    *  the storefront template picker to know which plan owns which

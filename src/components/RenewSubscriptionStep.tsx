@@ -5,6 +5,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Platform,
+  Linking,
 } from "react-native";
 import { useState, useEffect, useMemo } from "react";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -72,9 +73,18 @@ export default function RenewSubscriptionStep({
   // First-launch / cache-cold cases still see the loading state.
   const { data: plansData, isLoading } = usePlans();
   // The free plan is the floor trials fall onto, never something a
-  // vendor buys, so it never appears in the picker.
+  // vendor buys, so it never appears in the picker. A plan with a
+  // button link is sold over a conversation (WhatsApp); Android shows
+  // it with a contact button, iOS hides it because Apple does not allow
+  // linking out of the app to buy.
   const plans = useMemo(
-    () => (plansData ?? []).filter((p) => !p.isFreeFallback && p.price > 0),
+    () =>
+      (plansData ?? []).filter(
+        (p) =>
+          !p.isFreeFallback &&
+          p.price > 0 &&
+          !(Platform.OS === "ios" && p.buttonLink)
+      ),
     [plansData]
   );
   const loading = isLoading;
@@ -136,10 +146,16 @@ export default function RenewSubscriptionStep({
     setSelectedApiPlan(plan);
   };
 
+  const contactLink = selectedApiPlan?.buttonLink?.trim() || null;
+
   const handleContinue = () => {
     if (!selectedApiPlan) return;
     if (Platform.OS === "ios") {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    }
+    if (contactLink) {
+      Linking.openURL(contactLink).catch(() => {});
+      return;
     }
     onContinue(selectedApiPlan, billingCycle);
   };
@@ -192,7 +208,8 @@ export default function RenewSubscriptionStep({
         <View className="flex-row bg-gray-100 rounded-2xl p-1 mb-5">
           {(
             [
-              { key: "Monthly", label: "Monthly", badge: null },
+              // Monthly is no longer offered (Dec 2026); the shortest
+              // cycle is a quarter. Web mirrors this.
               { key: "Quarterly", label: "Quarterly", badge: null },
               { key: "Yearly", label: "Yearly", badge: "Save 10%" },
             ] as { key: BillingCycle; label: string; badge: string | null }[]
@@ -342,6 +359,11 @@ export default function RenewSubscriptionStep({
                         {plan.description}
                       </Text>
                     ) : null}
+                    {plan.buttonLink && !disabled ? (
+                      <Text className="text-[11px] font-semibold text-blue-700 leading-[16px] mt-1">
+                        We set this one up with you. Select it to get in touch.
+                      </Text>
+                    ) : null}
                   </View>
                 </View>
                 <View className="items-end">
@@ -464,12 +486,18 @@ export default function RenewSubscriptionStep({
               !selectedApiPlan ? "text-gray-400" : "text-white"
             }`}
           >
-            {selectedApiPlan
-              ? `Continue · ₦${continuePrice.toLocaleString()}`
-              : "Select a plan"}
+            {!selectedApiPlan
+              ? "Select a plan"
+              : contactLink
+              ? selectedApiPlan.buttonText || "Contact us"
+              : `Continue · ₦${continuePrice.toLocaleString()}`}
           </Text>
           {selectedApiPlan && (
-            <Ionicons name="arrow-forward" size={16} color="white" />
+            <Ionicons
+              name={contactLink ? "open-outline" : "arrow-forward"}
+              size={16}
+              color="white"
+            />
           )}
         </Pressable>
       </View>

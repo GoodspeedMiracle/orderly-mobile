@@ -446,6 +446,9 @@ export interface SubscriptionPlan {
   badge: string | null;
   buttonText: string;
   buttonStyle: string;
+  /** When set, the plan is sold over a conversation: Android opens this
+   *  link instead of checkout, iOS hides the plan. Null = normal flow. */
+  buttonLink?: string | null;
   createdAt: string;
   lastUpdated: string | null;
   isActive: boolean;
@@ -503,6 +506,9 @@ export interface ApiSubscriptionPlan {
   badge: string | null;
   buttonText: string;
   buttonStyle: string;
+  /** When set, the plan is sold over a conversation: Android opens this
+   *  link instead of checkout, iOS hides the plan. Null = normal flow. */
+  buttonLink?: string | null;
   // Apple In-App Purchase product identifiers, one per billing
   // cycle. Null/undefined means Apple Pay is not enabled for that
   // cycle of this plan — the iOS PaymentMethodStep hides the Apple

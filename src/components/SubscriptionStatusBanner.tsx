@@ -35,8 +35,8 @@ interface PhaseTone {
 // Three distinct phases with their own visual treatment so vendors
 // instantly recognise severity:
 //  - expiring (≤5 days):   amber, calendar, friendly heads-up
-//  - grace (post-expiry):  rose, alert, warning that downtime is near
-//  - expired (past grace): red, lock, urgent — service is impacted
+//  - grace (post-expiry):  rose, alert, the Free plan is days away
+//  - expired (past grace): red, lock, the store is moving to the Free plan
 const TONES: Record<"free" | "expiring" | "grace" | "expired", PhaseTone> = {
   free: {
     bg: "#f8fafc",
@@ -165,17 +165,17 @@ export function SubscriptionStatusBanner() {
     title = formatExpiringTitle(days);
     meta = IS_IOS
       ? "Your current billing period is nearing its end."
-      : "Renew now to avoid downtime — your storefront stays live without interruption.";
+      : "Renew now and nothing changes: same theme, same features, no interruption.";
   } else if (phase === "grace") {
     title = formatGraceTitle(grace);
     meta = IS_IOS
-      ? "Your billing period has ended; your storefront is still live during the grace window."
-      : "Your subscription expired but your storefront is still live during grace. Renew before grace ends to keep selling.";
+      ? "Your billing period has ended. Everything still works during grace; after that your store moves to the Free plan."
+      : "Everything still works during grace. When it ends your store moves to the Free plan and premium features pause. Renew to keep them.";
   } else {
     title = "Subscription expired";
     meta = IS_IOS
-      ? "Storefront features are limited until the next billing period is started."
-      : "Your storefront features are limited until you pick a plan. Renew to restore access.";
+      ? "Your grace period has ended and your store is moving to the Free plan. Premium features are paused."
+      : "Your grace period has ended and your store is moving to the Free plan. Renew to bring premium features back.";
   }
 
   // Android routes to the in-app Paystack flow. iOS has no CTA at

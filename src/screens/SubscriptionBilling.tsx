@@ -429,7 +429,7 @@ export default function SubscriptionBilling() {
                 tone="rose"
                 icon="alert-circle"
                 title="Your subscription has expired"
-                body="Renew now to keep your store running without interruption."
+                body="You are in your grace period, so everything still works. When it ends your store moves to the Free plan and premium features pause."
               />
             )}
             {statusKind === "expiring" && (
@@ -439,7 +439,7 @@ export default function SubscriptionBilling() {
                 title={`${daysRemaining} day${
                   daysRemaining === 1 ? "" : "s"
                 } left on your plan`}
-                body="Renew early to avoid any disruption."
+                body="Renew early and nothing changes for you or your customers."
               />
             )}
             {statusKind === "trial" && (

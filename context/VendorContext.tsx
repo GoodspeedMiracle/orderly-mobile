@@ -102,6 +102,10 @@ export interface StoreData {
   /** False when the vendor hid the storefront's floating WhatsApp chat
    *  button. On by default for every store. */
   whatsappContactEnabled?: boolean | null;
+  /** Checkout fulfilment switches. Missing or null reads as on; the
+   *  API refuses turning both off. */
+  deliveryEnabled?: boolean | null;
+  pickupEnabled?: boolean | null;
   /** The number that button opens, resolved by the API (WhatsApp
    *  number, then store phone, then account phone), wa.me-ready.
    *  Null when nothing usable is on file. Read-only. */

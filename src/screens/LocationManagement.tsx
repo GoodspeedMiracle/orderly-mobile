@@ -22,6 +22,7 @@ import {
 import { ScreenHeader } from "../components/ScreenHeader";
 import { SelectionDrawer } from "../components/SelectionDrawer";
 import KeyboardScreen from "../components/KeyboardScreen";
+import ToggleSwitch from "../components/ToggleSwitch";
 import NIGERIA_STATES from "../utils/nigeriaLocations";
 
 /**
@@ -71,6 +72,62 @@ const digitsOnly = (value: string) => value.replace(/[^\d]/g, "");
 
 export default function LocationManagement() {
   const { storeData, updateVendorSettings } = useVendor();
+
+  // Checkout fulfilment switches. Saved on toggle, optimistically, and
+  // rolled back if the API refuses. "At least one on" is enforced here
+  // too so the vendor hears why before anything is sent.
+  const [deliveryOn, setDeliveryOn] = useState(
+    storeData?.deliveryEnabled !== false,
+  );
+  const [pickupOn, setPickupOn] = useState(storeData?.pickupEnabled !== false);
+  const [fulfilmentSaving, setFulfilmentSaving] = useState(false);
+  // Inline note inside the card (no toasts here: the switch itself
+  // shows the result, and a note belongs next to what it explains).
+  const [fulfilmentNote, setFulfilmentNote] = useState<string | null>(null);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showFulfilmentNote = (text: string) => {
+    setFulfilmentNote(text);
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setFulfilmentNote(null), 3500);
+  };
+  useEffect(
+    () => () => {
+      if (noteTimer.current) clearTimeout(noteTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    setDeliveryOn(storeData?.deliveryEnabled !== false);
+    setPickupOn(storeData?.pickupEnabled !== false);
+  }, [storeData?.deliveryEnabled, storeData?.pickupEnabled]);
+
+  const toggleFulfilment = async (which: "delivery" | "pickup") => {
+    const nextDelivery = which === "delivery" ? !deliveryOn : deliveryOn;
+    const nextPickup = which === "pickup" ? !pickupOn : pickupOn;
+    if (!nextDelivery && !nextPickup) {
+      showFulfilmentNote(
+        "Keep at least one on so customers have a way to receive orders.",
+      );
+      return;
+    }
+    const prev = { deliveryOn, pickupOn };
+    setDeliveryOn(nextDelivery);
+    setPickupOn(nextPickup);
+    setFulfilmentSaving(true);
+    try {
+      await updateVendorSettings({
+        deliveryEnabled: nextDelivery,
+        pickupEnabled: nextPickup,
+      });
+    } catch {
+      setDeliveryOn(prev.deliveryOn);
+      setPickupOn(prev.pickupOn);
+      showFulfilmentNote("Couldn't save that change. Please try again.");
+    } finally {
+      setFulfilmentSaving(false);
+    }
+  };
   // Save state is local (`saveStatus`). The context's `loading` flag is
   // global and flips on every vendor refetch, which made this button
   // spin while unrelated screens were busy.
@@ -850,6 +907,62 @@ export default function LocationManagement() {
         </View>
 
         <View className="px-5">
+          {/* Checkout fulfilment switches */}
+          <View className="rounded-3xl border border-gray-200 bg-white px-4 py-4 mb-4">
+            <View className="flex-row items-start justify-between gap-3">
+              <View className="flex-1">
+                <Text className="text-[14px] font-extrabold text-gray-900">
+                  How customers get their orders
+                </Text>
+                <Text className="text-[12.5px] text-gray-500 mt-0.5 leading-[17px]">
+                  Only what's on shows at checkout. One must stay on.
+                </Text>
+              </View>
+              {fulfilmentSaving && <ActivityIndicator size="small" color="#9ca3af" />}
+            </View>
+
+            <FulfilmentSwitchRow
+              icon="car-outline"
+              title="Delivery"
+              hint={
+                deliveryOn
+                  ? "Customers choose an area below and pay its fee"
+                  : "Customers can't choose delivery"
+              }
+              checked={deliveryOn}
+              disabled={fulfilmentSaving}
+              onToggle={() => toggleFulfilment("delivery")}
+            />
+            <View className="h-px bg-gray-100" />
+            <FulfilmentSwitchRow
+              icon="storefront-outline"
+              title="Pick-up"
+              hint={
+                pickupOn
+                  ? "Customers collect from you, no delivery fee"
+                  : "Customers can't choose pick-up"
+              }
+              checked={pickupOn}
+              disabled={fulfilmentSaving}
+              onToggle={() => toggleFulfilment("pickup")}
+            />
+
+            {fulfilmentNote ? (
+              <View className="mt-3 rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
+                <Text className="text-[12px] text-amber-800 leading-[16px]">
+                  {fulfilmentNote}
+                </Text>
+              </View>
+            ) : !deliveryOn ? (
+              <View className="mt-3 rounded-xl bg-amber-50 border border-amber-100 px-3 py-2">
+                <Text className="text-[12px] text-amber-800 leading-[16px]">
+                  Delivery is off, so the areas and fees below are saved but
+                  not shown to customers until you turn it back on.
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
           {/* Stats strip */}
           {selectedLocations.length > 0 && (
             <View className="flex-row gap-2 mb-4">
@@ -1154,4 +1267,42 @@ function StatTile({
 
 function CheckGlyph() {
   return <Ionicons name="checkmark-circle" size={18} color="#047857" />;
+}
+
+function FulfilmentSwitchRow({
+  icon,
+  title,
+  hint,
+  checked,
+  disabled,
+  onToggle,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  hint: string;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <View className="flex-row items-center gap-3 py-3">
+      <View
+        className={`w-10 h-10 rounded-2xl items-center justify-center ${
+          checked ? "bg-blue-50" : "bg-gray-100"
+        }`}
+      >
+        <Ionicons name={icon} size={18} color={checked ? "#0080ff" : "#9ca3af"} />
+      </View>
+      <View className="flex-1">
+        <Text className="text-[13.5px] font-bold text-gray-900">{title}</Text>
+        <Text className="text-[12px] text-gray-500 leading-[16px]">{hint}</Text>
+      </View>
+      <ToggleSwitch
+        value={checked}
+        onValueChange={onToggle}
+        disabled={disabled}
+        accessibilityLabel={`${title} at checkout`}
+      />
+    </View>
+  );
 }

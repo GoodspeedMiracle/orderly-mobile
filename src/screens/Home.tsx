@@ -695,6 +695,25 @@ export default function Home() {
             elevation: 2,
           }}
         >
+          {/* Watermark: an outlined storefront, faint white, mostly in
+              view at the bottom-right with only its base trimmed. Own
+              clipped layer so the card keeps its shadow; ignores touches. */}
+          <View
+            pointerEvents="none"
+            style={{
+              ...StyleSheet.absoluteFillObject,
+              borderRadius: CARD_RADIUS,
+              overflow: 'hidden',
+            }}
+          >
+            <Ionicons
+              name="storefront-outline"
+              size={112}
+              color="rgba(255, 255, 255, 0.08)"
+              style={{ position: 'absolute', top: 40, right: 2 }}
+            />
+          </View>
+
           <View className="flex-row items-center justify-between">
             <Text
               style={{
@@ -1110,6 +1129,7 @@ export default function Home() {
           const metrics: Array<{
             key: string;
             label: string;
+            icon: React.ComponentProps<typeof Feather>['name'];
             value: number;
             locked: boolean;
             onPress?: () => void;
@@ -1117,6 +1137,7 @@ export default function Home() {
             {
               key: 'visits',
               label: 'Visits',
+              icon: 'eye',
               value: totalVisits,
               locked: !canUseVisits,
               // Only attach a tap handler when the feature is gated —
@@ -1128,8 +1149,8 @@ export default function Home() {
                   }
                 : undefined,
             },
-            { key: 'stocks', label: 'Stocks', value: totalProductCount, locked: false },
-            { key: 'orders', label: 'Orders', value: totalOrderCount, locked: false },
+            { key: 'stocks', label: 'Stocks', icon: 'box', value: totalProductCount, locked: false },
+            { key: 'orders', label: 'Orders', icon: 'shopping-bag', value: totalOrderCount, locked: false },
           ];
 
           return (
@@ -1149,6 +1170,26 @@ export default function Home() {
                 elevation: 1,
               }}
             >
+              {/* Watermark: a large chart glyph, barely there, in the empty
+                  space right of the revenue figure and tucked under the
+                  period control. Lives in its own clipped layer so the
+                  outer card keeps its shadow. */}
+              <View
+                pointerEvents="none"
+                style={{
+                  ...StyleSheet.absoluteFillObject,
+                  borderRadius: 20,
+                  overflow: 'hidden',
+                }}
+              >
+                <Ionicons
+                  name="stats-chart"
+                  size={124}
+                  color="rgba(15, 23, 42, 0.04)"
+                  style={{ position: 'absolute', top: 54, right: -18 }}
+                />
+              </View>
+
               {/* Header — quiet sentence-case title, period control reads
                   as text rather than a floating button. */}
               <View className="flex-row items-center justify-between">
@@ -1271,7 +1312,8 @@ export default function Home() {
               </View>
 
               {/* Hairline, then the breakdown as three columns split by
-                  vertical rules — no tiles, no icons, no colour chips. */}
+                  vertical rules. No tiles or colour chips; each label
+                  carries one small muted glyph so the row is not bare. */}
               <View
                 style={{
                   height: StyleSheet.hairlineWidth,
@@ -1314,17 +1356,19 @@ export default function Home() {
                           {m.value.toLocaleString('en-US')}
                         </Text>
                       )}
-                      <Text
-                        style={{
-                          fontFamily: 'PlusJakartaSans_500Medium',
-                          fontSize: 12,
-                          color: '#94a3b8',
-                          marginTop: 3,
-                          letterSpacing: 0.1,
-                        }}
-                      >
-                        {m.label}
-                      </Text>
+                      <View className="flex-row items-center" style={{ marginTop: 4, gap: 5 }}>
+                        <Feather name={m.icon} size={11} color="#cbd5e1" />
+                        <Text
+                          style={{
+                            fontFamily: 'PlusJakartaSans_500Medium',
+                            fontSize: 12,
+                            color: '#94a3b8',
+                            letterSpacing: 0.1,
+                          }}
+                        >
+                          {m.label}
+                        </Text>
+                      </View>
                     </>
                   );
                   const colStyle = {

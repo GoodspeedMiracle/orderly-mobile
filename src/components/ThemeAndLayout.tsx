@@ -33,6 +33,20 @@ interface Props {
 // vendor sees the same sequence on every device.
 const THEMES = [
   {
+    id: "vantage",
+    label: "Vantage",
+    tagline: "Cinematic full-screen panels. The photograph does the talking.",
+    screenshot: require("../../assets/templates/web/vantage.png"),
+    accent: "#171a20",
+  },
+  {
+    id: "halo",
+    label: "Halo",
+    tagline: "Gallery boutique. Photo beside caption, serif headlines, hairline grid.",
+    screenshot: require("../../assets/templates/web/halo.png"),
+    accent: "#1d1d1f",
+  },
+  {
     id: "mercato",
     label: "Mercato",
     tagline: "Modern fashion marketplace — geometric type, hero slider.",
@@ -109,6 +123,8 @@ const THEMES = [
     screenshot: require("../../assets/templates/web/bazaar.png"),
     accent: "#1f2937",
   },
+  // Hidden from the picker on 2027-01-01; stores already on it keep rendering.
+  /*
   {
     id: "atelier",
     label: "Atelier",
@@ -116,6 +132,7 @@ const THEMES = [
     screenshot: require("../../assets/templates/web/atelier.png"),
     accent: "#0a0a0a",
   },
+  */
   {
     id: "brio",
     label: "Brio",
@@ -186,6 +203,8 @@ const THEMES = [
     screenshot: require("../../assets/templates/web/prism.png"),
     accent: "#18181b",
   },
+  // Hidden from the picker on 2027-01-01; stores already on it keep rendering.
+  /*
   {
     id: "lume",
     label: "Lume",
@@ -193,6 +212,7 @@ const THEMES = [
     screenshot: require("../../assets/templates/web/lume.png"),
     accent: "#a8754f",
   },
+  */
   {
     id: "onyx",
     label: "Onyx",

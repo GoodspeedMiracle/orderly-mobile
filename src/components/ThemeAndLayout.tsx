@@ -28,16 +28,42 @@ interface Props {
  * lifted from `orderly-by-goodspeed/src/assets/images/Templates/` so the
  * mobile preview matches the web one byte-for-byte.
  */
+// `newUntil` (ISO date) puts a "New" badge on a theme until that day,
+// one month after it shipped; after that the badge disappears by itself.
+function isNewTheme(theme: object): boolean {
+  const newUntil = (theme as { newUntil?: string }).newUntil;
+  if (!newUntil) return false;
+  const until = Date.parse(newUntil);
+  return Number.isFinite(until) && Date.now() < until;
+}
+
 // Order mirrors the web picker (TEMPLATE_OPTIONS in StorefrontEditorDrawer.tsx):
 // most-stunning first, descending — kept identical across web + mobile so the
 // vendor sees the same sequence on every device.
 const THEMES = [
+  {
+    id: "sable",
+    label: "Sable",
+    tagline: "Dark editorial. Bone type, Playfair headlines, the photograph in a mat.",
+    screenshot: require("../../assets/templates/web/sable.png"),
+    accent: "#141210",
+    newUntil: "2027-02-02",
+  },
+  {
+    id: "atlas",
+    label: "Atlas",
+    tagline: "Architectural. Huge tight headline, rounded frames, an index of collections.",
+    screenshot: require("../../assets/templates/web/atlas.png"),
+    accent: "#15171c",
+    newUntil: "2027-02-02",
+  },
   {
     id: "vantage",
     label: "Vantage",
     tagline: "Cinematic full-screen panels. The photograph does the talking.",
     screenshot: require("../../assets/templates/web/vantage.png"),
     accent: "#171a20",
+    newUntil: "2027-02-01",
   },
   {
     id: "halo",
@@ -45,6 +71,7 @@ const THEMES = [
     tagline: "Gallery boutique. Photo beside caption, serif headlines, hairline grid.",
     screenshot: require("../../assets/templates/web/halo.png"),
     accent: "#1d1d1f",
+    newUntil: "2027-02-01",
   },
   {
     id: "mercato",
@@ -396,6 +423,7 @@ export default function ThemeLayoutModal({
           {THEMES.map((theme) => {
             const isSelected = selectedTheme === theme.id;
             const locked = lockKeyFor(theme.id) != null;
+            const isNew = isNewTheme(theme);
             return (
               <Pressable
                 key={theme.id}
@@ -485,13 +513,19 @@ export default function ThemeLayoutModal({
                           "selected in this picker" so the vendor can see
                           what's live. Suppressed when locked so the
                           Upgrade pill owns the visual space. */}
-                      {storeData?.templateId === theme.id && !locked && (
+                      {storeData?.templateId === theme.id && !locked ? (
                         <View className="absolute top-2.5 left-2.5 bg-gray-900/80 px-2 py-0.5 rounded-md">
                           <Text className="text-white text-[10px] font-semibold">
                             Active
                           </Text>
                         </View>
-                      )}
+                      ) : isNew ? (
+                        <View className="absolute top-2.5 left-2.5 bg-blue-600 px-2 py-0.5 rounded-full">
+                          <Text className="text-white text-[10px] font-bold">
+                            New
+                          </Text>
+                        </View>
+                      ) : null}
                     </View>
                   </View>
                 </View>
@@ -503,11 +537,18 @@ export default function ThemeLayoutModal({
                       style={{ backgroundColor: theme.accent }}
                     />
                     <Text
-                      className="text-[14px] font-bold text-gray-900 tracking-tight flex-1"
+                      className="text-[14px] font-bold text-gray-900 tracking-tight shrink"
                       numberOfLines={1}
                     >
                       {theme.label}
                     </Text>
+                    {isNew && (
+                      <View className="rounded-full bg-blue-50 px-1.5 py-px">
+                        <Text className="text-[9.5px] font-bold text-blue-600">
+                          New
+                        </Text>
+                      </View>
+                    )}
                   </View>
                   <Text
                     className="text-[11.5px] text-gray-500 leading-[16px]"

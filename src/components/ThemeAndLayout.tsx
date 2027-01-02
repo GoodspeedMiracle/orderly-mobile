@@ -265,9 +265,15 @@ export default function ThemeLayoutModal({
     queryFn: async () => {
       try {
         const list = await getAvailablePlans();
+        // Plans without a fixed price sort last so they are never
+        // "the cheapest plan that includes template X".
         return list
           .filter((p) => p.isActive !== false)
-          .sort((a, b) => a.price - b.price);
+          .sort(
+            (a, b) =>
+              Number(!!a.customPriceLabel) - Number(!!b.customPriceLabel) ||
+              a.price - b.price
+          );
       } catch {
         return [] as ApiSubscriptionPlan[];
       }

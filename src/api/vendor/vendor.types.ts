@@ -442,6 +442,10 @@ export interface SubscriptionPlan {
    *  seat count, and null means unlimited (mirrors catalogItemLimit). */
   staffLimit: number | null;
   price: number;
+  /** Words shown in place of the amount on a plan with no fixed price
+   *  ("Custom"). Such plans are sold over a conversation (buttonLink)
+   *  and are never bought in-app; price is 0 and means nothing. */
+  customPriceLabel?: string | null;
   isPopular: boolean;
   badge: string | null;
   buttonText: string;
@@ -497,6 +501,10 @@ export interface ApiSubscriptionPlan {
   description: string;
   extraInfo: string;
   price: number;
+  /** Words shown in place of the amount on a plan with no fixed price
+   *  ("Custom"). Sold over a conversation (buttonLink); never bought
+   *  in-app. price is 0 and means nothing for it. */
+  customPriceLabel?: string | null;
   features: string[];
   isPopular: boolean;
   isActive: boolean;

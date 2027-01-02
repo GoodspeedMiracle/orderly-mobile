@@ -83,12 +83,19 @@ export default function RenewSubscriptionStep({
   // linking out of the app to buy.
   const plans = useMemo(
     () =>
-      (plansData ?? []).filter(
-        (p) =>
-          !p.isFreeFallback &&
-          p.price > 0 &&
-          !(Platform.OS === "ios" && p.buttonLink)
-      ),
+      // Plans without a fixed price stay in on Android (their card
+      // shows the label and the CTA opens the contact link), sorted
+      // after every priced plan. iOS hides every contact-sold plan.
+      (plansData ?? [])
+        .filter(
+          (p) =>
+            !p.isFreeFallback &&
+            (p.price > 0 || !!p.customPriceLabel) &&
+            !(Platform.OS === "ios" && (p.buttonLink || p.customPriceLabel))
+        )
+        .sort(
+          (a, b) => Number(!!a.customPriceLabel) - Number(!!b.customPriceLabel)
+        ),
     [plansData]
   );
   const loading = isLoading;
@@ -154,6 +161,8 @@ export default function RenewSubscriptionStep({
     if (!currentPlanActive) return false;
     if (!currentPlan) return false;
     if (plan.id === currentPlan.id) return false;
+    // No amount to compare on a custom-price plan, either side.
+    if (plan.customPriceLabel || currentPlan.customPriceLabel) return false;
     return plan.price < currentPlan.price;
   };
 
@@ -392,12 +401,25 @@ export default function RenewSubscriptionStep({
                   </View>
                 </View>
                 <View className="items-end">
-                  <Text className="text-[20px] font-extrabold text-gray-900 tracking-tight">
-                    ₦{priceInfo.price.toLocaleString()}
-                  </Text>
-                  <Text className="text-[10.5px] text-gray-500 mt-0.5">
-                    {cyclePriceSuffix(billingCycle)}
-                  </Text>
+                  {plan.customPriceLabel ? (
+                    <>
+                      <Text className="text-[20px] font-extrabold text-gray-900 tracking-tight">
+                        {plan.customPriceLabel}
+                      </Text>
+                      <Text className="text-[10.5px] text-gray-500 mt-0.5">
+                        priced per business
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text className="text-[20px] font-extrabold text-gray-900 tracking-tight">
+                        ₦{priceInfo.price.toLocaleString()}
+                      </Text>
+                      <Text className="text-[10.5px] text-gray-500 mt-0.5">
+                        {cyclePriceSuffix(billingCycle)}
+                      </Text>
+                    </>
+                  )}
                   {/* Like-for-like monthly figure on the longer cycles, so
                       the vendor can compare cycles without doing the
                       division. */}

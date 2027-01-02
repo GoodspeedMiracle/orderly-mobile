@@ -55,9 +55,11 @@ export function TemplateTrialInfoSheet({
   onClose,
 }: Props) {
   const planLabel = plan?.name ?? "a premium plan";
-  const priceText = plan?.price
-    ? `${formatNgn.format(plan.price)} / month`
-    : null;
+  const priceText = plan?.customPriceLabel
+    ? `${plan.customPriceLabel} pricing`
+    : plan?.price
+      ? `${formatNgn.format(plan.price)} / month`
+      : null;
 
   return (
     <BottomSheet

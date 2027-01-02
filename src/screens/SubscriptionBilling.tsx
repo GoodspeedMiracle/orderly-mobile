@@ -256,6 +256,7 @@ export default function SubscriptionBilling() {
     ? "Free Trial"
     : currentSub?.subscriptionPlan?.name || "No active plan";
   const planPrice = currentSub?.subscriptionPlan?.price ?? 0;
+  const planPriceLabel = currentSub?.subscriptionPlan?.customPriceLabel ?? null;
 
   // Progress bar — elapsed vs total period
   const { progressPct, totalDays } = useMemo(() => {
@@ -512,7 +513,15 @@ export default function SubscriptionBilling() {
                       >
                         {planName}
                       </Text>
-                      {!isTrial && hasSubscription && planPrice > 0 && (
+                      {!isTrial && hasSubscription && planPriceLabel && (
+                        <Text className="text-[13px] text-gray-600 mt-1">
+                          <Text className="font-bold text-gray-900">
+                            {planPriceLabel}
+                          </Text>
+                          <Text className="text-gray-500"> pricing</Text>
+                        </Text>
+                      )}
+                      {!isTrial && hasSubscription && !planPriceLabel && planPrice > 0 && (
                         <Text className="text-[13px] text-gray-600 mt-1">
                           <Text className="font-bold text-gray-900">
                             ₦{planPrice.toLocaleString()}
